@@ -1,10 +1,10 @@
 import { isUuid, optionalText } from "./context";
 
 export const CATEGORIES_DEPENSE = [
-  "MatÃ©riaux",
-  "Main-dâÅuvre",
+  "Matériaux",
+  "Main-d'oeuvre",
   "Transport",
-  "Location de matÃ©riel",
+  "Location de matériel",
   "Sous-traitance",
   "Autre",
 ] as const;

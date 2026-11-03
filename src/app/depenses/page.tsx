@@ -30,6 +30,21 @@ type Depense = {
   categorie: CategorieDepense;
   fournisseur: string;
   montant: number;
+  montantHt?: number;
+  tauxTva?: number;
+  montantTva?: number;
+  montantTtc?: number;
+  date: string;
+  reference: string;
+};
+
+type Formulaire = {
+  chantierId: string;
+  description: string;
+  categorie: CategorieDepense;
+  fournisseur: string;
+  montantHt: string;
+  tauxTva: string;
   date: string;
   reference: string;
 };
@@ -38,7 +53,10 @@ async function appelApi<T>(url: string, init?: RequestInit): Promise<T> {
   const reponse = await fetch(url, {
     ...init,
     cache: "no-store",
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
   });
 
   const resultat = (await reponse.json().catch(() => ({}))) as T & {
@@ -61,12 +79,15 @@ const CATEGORIES: CategorieDepense[] = [
   "Autre",
 ];
 
-const FORMULAIRE_INITIAL = {
+const TAUX_TVA = ["0", "5.5", "10", "20"];
+
+const FORMULAIRE_INITIAL: Formulaire = {
   chantierId: "",
   description: "",
-  categorie: "Matériaux" as CategorieDepense,
+  categorie: "Matériaux",
   fournisseur: "",
-  montant: "",
+  montantHt: "",
+  tauxTva: "20",
   date: "",
   reference: "",
 };
@@ -83,11 +104,9 @@ function euros(valeur: number) {
 
 function dateDuJour() {
   const maintenant = new Date();
-  const annee = maintenant.getFullYear();
-  const mois = String(maintenant.getMonth() + 1).padStart(2, "0");
-  const jour = String(maintenant.getDate()).padStart(2, "0");
-
-  return `${annee}-${mois}-${jour}`;
+  return `${maintenant.getFullYear()}-${String(
+    maintenant.getMonth() + 1
+  ).padStart(2, "0")}-${String(maintenant.getDate()).padStart(2, "0")}`;
 }
 
 function nomDuChantier(chantier: Chantier) {
@@ -100,17 +119,12 @@ function nomDuChantier(chantier: Chantier) {
 }
 
 function budgetDuChantier(chantier: Chantier) {
-  return Math.max(
-    0,
-    Number(chantier.budget ?? chantier.montant ?? 0) || 0
-  );
+  return Math.max(0, Number(chantier.budget ?? chantier.montant ?? 0) || 0);
 }
 
 function afficherDate(valeur: string) {
   if (!valeur) return "—";
-
   const date = new Date(`${valeur.slice(0, 10)}T12:00:00`);
-
   return Number.isNaN(date.getTime())
     ? valeur
     : date.toLocaleDateString("fr-FR");
@@ -118,13 +132,18 @@ function afficherDate(valeur: string) {
 
 function normaliserCategorie(valeur: unknown): CategorieDepense {
   const categorie = String(valeur || "").trim();
-
   return CATEGORIES.includes(categorie as CategorieDepense)
     ? (categorie as CategorieDepense)
     : "Autre";
 }
 
 function normaliserDepense(valeur: Depense): Depense {
+  const montantTtc = Number(valeur.montantTtc ?? valeur.montant) || 0;
+  const tauxTva = Number(valeur.tauxTva ?? 20);
+  const montantHt =
+    Number(valeur.montantHt) ||
+    Math.round((montantTtc / (1 + tauxTva / 100)) * 100) / 100;
+
   return {
     ...valeur,
     id: String(valeur.id),
@@ -133,31 +152,37 @@ function normaliserDepense(valeur: Depense): Depense {
     description: String(valeur.description || ""),
     categorie: normaliserCategorie(valeur.categorie),
     fournisseur: String(valeur.fournisseur || ""),
-    montant: Number(valeur.montant) || 0,
+    montant: montantTtc,
+    montantHt,
+    tauxTva,
+    montantTva:
+      Number(valeur.montantTva) ||
+      Math.round((montantTtc - montantHt) * 100) / 100,
+    montantTtc,
     date: String(valeur.date || ""),
     reference: String(valeur.reference || ""),
   };
 }
 
+function calculerTva(montantHt: number, taux: number) {
+  return Math.round(montantHt * taux) / 100;
+}
+
 export default function DepensesPage() {
   const [charge, setCharge] = useState(false);
-
   const [chantiers, setChantiers] = useState<Chantier[]>([]);
   const [depenses, setDepenses] = useState<Depense[]>([]);
-
-  const [formulaire, setFormulaire] = useState(FORMULAIRE_INITIAL);
+  const [formulaire, setFormulaire] =
+    useState<Formulaire>(FORMULAIRE_INITIAL);
 
   const [editionId, setEditionId] = useState<string | null>(null);
   const [formulaireOuvert, setFormulaireOuvert] = useState(false);
-
   const [recherche, setRecherche] = useState("");
   const [filtreChantier, setFiltreChantier] = useState("tous");
   const [filtreCategorie, setFiltreCategorie] = useState("toutes");
-
   const [erreur, setErreur] = useState("");
   const [enregistrement, setEnregistrement] = useState(false);
 
-  // Chargement des chantiers et dépenses depuis l'API (Supabase).
   useEffect(() => {
     let actif = true;
 
@@ -170,8 +195,8 @@ export default function DepensesPage() {
 
         if (!actif) return;
 
-        setChantiers(resChantiers.chantiers);
-        setDepenses(resDepenses.depenses.map(normaliserDepense));
+        setChantiers(resChantiers.chantiers ?? []);
+        setDepenses((resDepenses.depenses ?? []).map(normaliserDepense));
       } catch (error) {
         if (actif) {
           setErreur(
@@ -186,45 +211,66 @@ export default function DepensesPage() {
     }
 
     void charger();
-
     return () => {
       actif = false;
     };
   }, []);
 
-  const chantiersAvecBudget = useMemo(() => {
-    return chantiers.map((chantier) => {
-      const id = String(chantier.id);
-      const budget = budgetDuChantier(chantier);
+  const montantHtFormulaire = Number(
+    formulaire.montantHt.replace(",", ".")
+  ) || 0;
 
-      const depenseTotale = depenses
-        .filter((depense) => depense.chantierId === id)
-        .reduce(
-          (total, depense) => total + Number(depense.montant || 0),
-          0
-        );
+  const tauxFormulaire = Number(formulaire.tauxTva);
+  const tvaFormulaire = calculerTva(
+    montantHtFormulaire,
+    tauxFormulaire
+  );
+  const ttcFormulaire =
+    Math.round((montantHtFormulaire + tvaFormulaire) * 100) / 100;
 
-      return {
-        id,
-        nom: nomDuChantier(chantier),
-        client:
-          chantier.clientNom ||
-          chantier.client ||
-          "Client non renseigné",
-        budget,
-        depenseTotale,
-        restant: budget - depenseTotale,
-        pourcentage:
-          budget > 0 ? (depenseTotale / budget) * 100 : 0,
-      };
-    });
-  }, [chantiers, depenses]);
+  const chantiersAvecBudget = useMemo(
+    () =>
+      chantiers.map((chantier) => {
+        const id = String(chantier.id);
+        const budget = budgetDuChantier(chantier);
+        const depenseTotale = depenses
+          .filter((depense) => depense.chantierId === id)
+          .reduce((total, depense) => total + depense.montant, 0);
 
-  const totalDepenses = useMemo(
+        return {
+          id,
+          nom: nomDuChantier(chantier),
+          client:
+            chantier.clientNom ||
+            chantier.client ||
+            "Client non renseigné",
+          budget,
+          depenseTotale,
+          restant: budget - depenseTotale,
+          pourcentage: budget > 0 ? (depenseTotale / budget) * 100 : 0,
+        };
+      }),
+    [chantiers, depenses]
+  );
+
+  const totalTtc = useMemo(
+    () => depenses.reduce((total, depense) => total + depense.montant, 0),
+    [depenses]
+  );
+
+  const totalHt = useMemo(
     () =>
       depenses.reduce(
-        (total, depense) =>
-          total + Number(depense.montant || 0),
+        (total, depense) => total + (depense.montantHt ?? depense.montant),
+        0
+      ),
+    [depenses]
+  );
+
+  const totalTva = useMemo(
+    () =>
+      depenses.reduce(
+        (total, depense) => total + (depense.montantTva ?? 0),
         0
       ),
     [depenses]
@@ -239,8 +285,6 @@ export default function DepensesPage() {
     [chantiersAvecBudget]
   );
 
-  const budgetRestantGlobal = budgetGlobal - totalDepenses;
-
   const depensesFiltrees = useMemo(() => {
     const terme = recherche.trim().toLowerCase();
 
@@ -253,18 +297,12 @@ export default function DepensesPage() {
           depense.fournisseur.toLowerCase().includes(terme) ||
           depense.reference.toLowerCase().includes(terme);
 
-        const correspondChantier =
-          filtreChantier === "tous" ||
-          depense.chantierId === filtreChantier;
-
-        const correspondCategorie =
-          filtreCategorie === "toutes" ||
-          depense.categorie === filtreCategorie;
-
         return (
           correspondRecherche &&
-          correspondChantier &&
-          correspondCategorie
+          (filtreChantier === "tous" ||
+            depense.chantierId === filtreChantier) &&
+          (filtreCategorie === "toutes" ||
+            depense.categorie === filtreCategorie)
         );
       })
       .sort((a, b) => b.date.localeCompare(a.date));
@@ -273,32 +311,27 @@ export default function DepensesPage() {
   function ouvrirAjout() {
     setEditionId(null);
     setErreur("");
-
     setFormulaire({
       ...FORMULAIRE_INITIAL,
-      chantierId: chantiers.length
-        ? String(chantiers[0].id)
-        : "",
+      chantierId: chantiers.length ? String(chantiers[0].id) : "",
       date: dateDuJour(),
     });
-
     setFormulaireOuvert(true);
   }
 
   function modifierDepense(depense: Depense) {
     setEditionId(depense.id);
     setErreur("");
-
     setFormulaire({
       chantierId: depense.chantierId,
       description: depense.description,
       categorie: depense.categorie,
       fournisseur: depense.fournisseur,
-      montant: String(depense.montant),
+      montantHt: String(depense.montantHt ?? depense.montant),
+      tauxTva: String(depense.tauxTva ?? 20),
       date: depense.date,
       reference: depense.reference,
     });
-
     setFormulaireOuvert(true);
   }
 
@@ -319,9 +352,8 @@ export default function DepensesPage() {
       (item) => String(item.id) === formulaire.chantierId
     );
 
-    const montant = Number(
-      formulaire.montant.replace(",", ".")
-    );
+    const montantHt = Number(formulaire.montantHt.replace(",", "."));
+    const tauxTva = Number(formulaire.tauxTva);
 
     if (!chantier) {
       setErreur("Sélectionne un chantier valide.");
@@ -338,10 +370,13 @@ export default function DepensesPage() {
       return;
     }
 
-    if (!Number.isFinite(montant) || montant <= 0) {
-      setErreur(
-        "Le montant doit être un nombre supérieur à zéro."
-      );
+    if (!Number.isFinite(montantHt) || montantHt <= 0) {
+      setErreur("Le montant HT doit être supérieur à zéro.");
+      return;
+    }
+
+    if (!TAUX_TVA.includes(String(tauxTva))) {
+      setErreur("Sélectionne un taux de TVA valide.");
       return;
     }
 
@@ -350,7 +385,8 @@ export default function DepensesPage() {
       description: formulaire.description.trim(),
       categorie: formulaire.categorie,
       fournisseur: formulaire.fournisseur.trim(),
-      montant: Math.round(montant * 100) / 100,
+      montantHt: Math.round(montantHt * 100) / 100,
+      tauxTva,
       date: formulaire.date,
       reference: formulaire.reference.trim(),
     };
@@ -375,11 +411,13 @@ export default function DepensesPage() {
           { method: "POST", body: JSON.stringify(payload) }
         );
 
-        setDepenses((anciennes) => [normaliserDepense(depense), ...anciennes]);
+        setDepenses((anciennes) => [
+          normaliserDepense(depense),
+          ...anciennes,
+        ]);
       }
 
-      setFormulaireOuvert(false);
-      setEditionId(null);
+      fermerFormulaire();
       setFormulaire(FORMULAIRE_INITIAL);
     } catch (error) {
       setErreur(
@@ -402,7 +440,9 @@ export default function DepensesPage() {
     if (!confirmation) return;
 
     try {
-      await appelApi(`/api/depenses/${depense.id}`, { method: "DELETE" });
+      await appelApi(`/api/depenses/${depense.id}`, {
+        method: "DELETE",
+      });
 
       setDepenses((anciennes) =>
         anciennes.filter((item) => item.id !== depense.id)
@@ -427,20 +467,17 @@ export default function DepensesPage() {
 
   return (
     <div className="space-y-8">
-      {/* En-tête */}
       <section className="flex flex-col justify-between gap-5 rounded-3xl bg-[#173D3A] p-6 text-white sm:p-8 lg:flex-row lg:items-center">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#B8D0B7]">
             Gestion financière
           </p>
-
           <h1 className="mt-3 text-3xl font-bold sm:text-4xl">
             Dépenses
           </h1>
-
           <p className="mt-3 max-w-xl text-sm leading-6 text-white/75">
-            Suivez vos achats, vos frais et la consommation du
-            budget de chaque chantier.
+            Suivez vos achats, vos frais et la consommation du budget
+            de chaque chantier.
           </p>
         </div>
 
@@ -463,18 +500,14 @@ export default function DepensesPage() {
         </div>
       )}
 
-      {/* Aucun chantier */}
       {chantiers.length === 0 && (
         <div className="rounded-2xl border border-[#E4E7DF] bg-white p-5">
           <p className="font-semibold text-[#203B36]">
             Aucun chantier disponible
           </p>
-
           <p className="mt-1 text-sm text-[#78837D]">
-            Crée d’abord un chantier pour pouvoir lui associer
-            des dépenses.
+            Crée d’abord un chantier pour pouvoir lui associer des dépenses.
           </p>
-
           <a
             href="/chantiers"
             className="mt-4 inline-flex rounded-xl bg-[#173D3A] px-4 py-2.5 text-sm font-semibold text-white"
@@ -484,34 +517,27 @@ export default function DepensesPage() {
         </div>
       )}
 
-      {/* Indicateurs */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           {
-            titre: "Dépenses enregistrées",
-            valeur: euros(totalDepenses),
+            titre: "Total HT",
+            valeur: euros(totalHt),
             detail: `${depenses.length} opération(s)`,
           },
           {
-            titre: "Budget cumulé",
-            valeur: euros(budgetGlobal),
-            detail: `${chantiers.length} chantier(s)`,
+            titre: "TVA totale",
+            valeur: euros(totalTva),
+            detail: "TVA sur les dépenses",
+          },
+          {
+            titre: "Total TTC",
+            valeur: euros(totalTtc),
+            detail: "Toutes les dépenses",
           },
           {
             titre: "Budget restant",
-            valeur: euros(budgetRestantGlobal),
-            detail: "Budget moins dépenses enregistrées",
-          },
-          {
-            titre: "Chantiers dépassés",
-            valeur: String(
-              chantiersAvecBudget.filter(
-                (chantier) =>
-                  chantier.budget > 0 &&
-                  chantier.restant < 0
-              ).length
-            ),
-            detail: "Budget dépassé",
+            valeur: euros(budgetGlobal - totalTtc),
+            detail: "Budget cumulé moins dépenses TTC",
           },
         ].map((item) => (
           <div
@@ -521,11 +547,9 @@ export default function DepensesPage() {
             <p className="text-sm font-medium text-[#78837D]">
               {item.titre}
             </p>
-
             <p className="mt-4 break-words text-2xl font-bold text-[#203B36]">
               {item.valeur}
             </p>
-
             <p className="mt-2 text-xs text-[#87918A]">
               {item.detail}
             </p>
@@ -533,22 +557,17 @@ export default function DepensesPage() {
         ))}
       </section>
 
-      {/* Formulaire */}
       {formulaireOuvert && (
         <section className="rounded-2xl border border-[#DDE3DA] bg-white p-5 shadow-sm sm:p-7">
           <div className="mb-6 flex items-start justify-between gap-4">
             <div>
               <h2 className="text-xl font-bold text-[#203B36]">
-                {editionId
-                  ? "Modifier la dépense"
-                  : "Nouvelle dépense"}
+                {editionId ? "Modifier la dépense" : "Nouvelle dépense"}
               </h2>
-
               <p className="mt-1 text-sm text-[#78837D]">
                 Renseigne les informations de l’opération.
               </p>
             </div>
-
             <button
               type="button"
               onClick={fermerFormulaire}
@@ -558,10 +577,7 @@ export default function DepensesPage() {
             </button>
           </div>
 
-          <form
-            onSubmit={enregistrerDepense}
-            className="space-y-5"
-          >
+          <form onSubmit={enregistrerDepense} className="space-y-5">
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               <label className="text-sm font-semibold text-[#52615D] lg:col-span-2">
                 Chantier *
@@ -576,15 +592,9 @@ export default function DepensesPage() {
                   }
                   required
                 >
-                  <option value="">
-                    Sélectionner un chantier
-                  </option>
-
+                  <option value="">Sélectionner un chantier</option>
                   {chantiers.map((chantier) => (
-                    <option
-                      key={String(chantier.id)}
-                      value={String(chantier.id)}
-                    >
+                    <option key={String(chantier.id)} value={String(chantier.id)}>
                       {nomDuChantier(chantier)} — Budget :{" "}
                       {euros(budgetDuChantier(chantier))}
                     </option>
@@ -599,10 +609,7 @@ export default function DepensesPage() {
                   type="date"
                   value={formulaire.date}
                   onChange={(e) =>
-                    setFormulaire({
-                      ...formulaire,
-                      date: e.target.value,
-                    })
+                    setFormulaire({ ...formulaire, date: e.target.value })
                   }
                   required
                 />
@@ -620,6 +627,7 @@ export default function DepensesPage() {
                     })
                   }
                   placeholder="Ex. Achat de ciment et de sable"
+                  maxLength={500}
                   required
                 />
               </label>
@@ -645,22 +653,42 @@ export default function DepensesPage() {
               </label>
 
               <label className="text-sm font-semibold text-[#52615D]">
-                Montant (€) *
+                Montant HT (€) *
                 <input
                   className={inputClass}
                   type="number"
                   min="0.01"
                   step="0.01"
-                  value={formulaire.montant}
+                  value={formulaire.montantHt}
                   onChange={(e) =>
                     setFormulaire({
                       ...formulaire,
-                      montant: e.target.value,
+                      montantHt: e.target.value,
                     })
                   }
                   placeholder="0,00"
                   required
                 />
+              </label>
+
+              <label className="text-sm font-semibold text-[#52615D]">
+                Taux de TVA *
+                <select
+                  className={inputClass}
+                  value={formulaire.tauxTva}
+                  onChange={(e) =>
+                    setFormulaire({
+                      ...formulaire,
+                      tauxTva: e.target.value,
+                    })
+                  }
+                >
+                  {TAUX_TVA.map((taux) => (
+                    <option key={taux} value={taux}>
+                      {taux.replace(".", ",")} %
+                    </option>
+                  ))}
+                </select>
               </label>
 
               <label className="text-sm font-semibold text-[#52615D]">
@@ -694,6 +722,34 @@ export default function DepensesPage() {
               </label>
             </div>
 
+            <div className="rounded-2xl bg-[#F7F5EF] p-5">
+              <h3 className="font-bold text-[#203B36]">
+                Récapitulatif de la dépense
+              </h3>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div>
+                  <p className="text-xs text-[#78837D]">Montant HT</p>
+                  <p className="mt-1 text-lg font-bold text-[#203B36]">
+                    {euros(montantHtFormulaire)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#78837D]">
+                    TVA ({formulaire.tauxTva.replace(".", ",")} %)
+                  </p>
+                  <p className="mt-1 text-lg font-bold text-[#203B36]">
+                    {euros(tvaFormulaire)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#78837D]">Total TTC</p>
+                  <p className="mt-1 text-xl font-bold text-[#315C48]">
+                    {euros(ttcFormulaire)}
+                  </p>
+                </div>
+              </div>
+            </div>
+
             <div className="flex flex-wrap justify-end gap-3 border-t border-[#EEF0EA] pt-5">
               <button
                 type="button"
@@ -702,29 +758,29 @@ export default function DepensesPage() {
               >
                 Annuler
               </button>
-
               <button
                 type="submit"
-                className="rounded-xl bg-[#173D3A] px-5 py-3 text-sm font-bold text-white hover:bg-[#24554C]"
+                disabled={enregistrement}
+                className="rounded-xl bg-[#173D3A] px-5 py-3 text-sm font-bold text-white hover:bg-[#24554C] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {editionId
-                  ? "Enregistrer les modifications"
-                  : "Enregistrer la dépense"}
+                {enregistrement
+                  ? "Enregistrement..."
+                  : editionId
+                    ? "Enregistrer les modifications"
+                    : "Enregistrer la dépense"}
               </button>
             </div>
           </form>
         </section>
       )}
 
-      {/* Budget par chantier */}
       <section className="rounded-2xl border border-[#E4E7DF] bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-5">
           <h2 className="text-lg font-bold text-[#203B36]">
             Budget par chantier
           </h2>
-
           <p className="mt-1 text-sm text-[#78837D]">
-            Comparaison du budget prévu et des dépenses saisies.
+            Comparaison du budget prévu et des dépenses TTC saisies.
           </p>
         </div>
 
@@ -737,7 +793,6 @@ export default function DepensesPage() {
             {chantiersAvecBudget.map((chantier) => {
               const depasse =
                 chantier.budget > 0 && chantier.restant < 0;
-
               const pourcentage =
                 chantier.budget > 0
                   ? Math.min(100, chantier.pourcentage)
@@ -755,12 +810,10 @@ export default function DepensesPage() {
                       <p className="font-bold text-[#203B36]">
                         {chantier.nom}
                       </p>
-
                       <p className="mt-1 text-sm text-[#78837D]">
                         {chantier.client}
                       </p>
                     </div>
-
                     <span
                       className={`w-fit rounded-full px-3 py-1.5 text-xs font-semibold ${
                         depasse
@@ -768,9 +821,7 @@ export default function DepensesPage() {
                           : "bg-[#E7F0E7] text-[#315C48]"
                       }`}
                     >
-                      {depasse
-                        ? "Budget dépassé"
-                        : "Dans le budget"}
+                      {depasse ? "Budget dépassé" : "Dans le budget"}
                     </span>
                   </div>
 
@@ -781,7 +832,6 @@ export default function DepensesPage() {
                         {euros(chantier.depenseTotale)}
                       </strong>
                     </span>
-
                     <span className="text-[#78837D]">
                       Budget :{" "}
                       <strong className="text-[#203B36]">
@@ -793,9 +843,7 @@ export default function DepensesPage() {
                   <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[#EEF0EA]">
                     <div
                       className={`h-full rounded-full ${
-                        depasse
-                          ? "bg-[#C77B51]"
-                          : "bg-[#56866B]"
+                        depasse ? "bg-[#C77B51]" : "bg-[#56866B]"
                       }`}
                       style={{ width: `${pourcentage}%` }}
                     />
@@ -803,22 +851,14 @@ export default function DepensesPage() {
 
                   <p
                     className={`mt-2 text-xs font-semibold ${
-                      depasse
-                        ? "text-[#A65E36]"
-                        : "text-[#52615D]"
+                      depasse ? "text-[#A65E36]" : "text-[#52615D]"
                     }`}
                   >
                     {chantier.budget > 0
-                      ? `${Math.round(
-                          chantier.pourcentage
-                        )} % du budget consommé · ${
+                      ? `${Math.round(chantier.pourcentage)} % du budget consommé · ${
                           depasse
-                            ? `${euros(
-                                Math.abs(chantier.restant)
-                              )} au-dessus du budget`
-                            : `${euros(
-                                chantier.restant
-                              )} disponibles`
+                            ? `${euros(Math.abs(chantier.restant))} au-dessus du budget`
+                            : `${euros(chantier.restant)} disponibles`
                         }`
                       : "Aucun budget renseigné pour ce chantier"}
                   </p>
@@ -829,13 +869,11 @@ export default function DepensesPage() {
         )}
       </section>
 
-      {/* Historique */}
       <section className="rounded-2xl border border-[#E4E7DF] bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-5">
           <h2 className="text-lg font-bold text-[#203B36]">
             Historique des dépenses
           </h2>
-
           <p className="mt-1 text-sm text-[#78837D]">
             Recherche, filtrage et gestion des opérations enregistrées.
           </p>
@@ -849,37 +887,26 @@ export default function DepensesPage() {
             placeholder="Rechercher une dépense..."
             aria-label="Rechercher une dépense"
           />
-
           <select
             className={inputClass.replace("mt-1.5 ", "")}
             value={filtreChantier}
-            onChange={(e) =>
-              setFiltreChantier(e.target.value)
-            }
+            onChange={(e) => setFiltreChantier(e.target.value)}
             aria-label="Filtrer par chantier"
           >
             <option value="tous">Tous les chantiers</option>
-
             {chantiers.map((chantier) => (
-              <option
-                key={String(chantier.id)}
-                value={String(chantier.id)}
-              >
+              <option key={String(chantier.id)} value={String(chantier.id)}>
                 {nomDuChantier(chantier)}
               </option>
             ))}
           </select>
-
           <select
             className={inputClass.replace("mt-1.5 ", "")}
             value={filtreCategorie}
-            onChange={(e) =>
-              setFiltreCategorie(e.target.value)
-            }
+            onChange={(e) => setFiltreCategorie(e.target.value)}
             aria-label="Filtrer par catégorie"
           >
             <option value="toutes">Toutes les catégories</option>
-
             {CATEGORIES.map((categorie) => (
               <option key={categorie} value={categorie}>
                 {categorie}
@@ -893,98 +920,72 @@ export default function DepensesPage() {
             <p className="font-semibold text-[#203B36]">
               Aucune dépense trouvée
             </p>
-
             <p className="mt-2 text-sm text-[#78837D]">
               Modifie les filtres ou enregistre une nouvelle dépense.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="w-full min-w-[900px] text-left text-sm">
               <thead>
                 <tr className="border-b border-[#E4E7DF] text-xs uppercase tracking-wide text-[#87918A]">
-                  <th className="px-3 py-3 font-semibold">
-                    Dépense
-                  </th>
-
-                  <th className="px-3 py-3 font-semibold">
-                    Chantier
-                  </th>
-
-                  <th className="px-3 py-3 font-semibold">
-                    Catégorie
-                  </th>
-
-                  <th className="px-3 py-3 font-semibold">
-                    Date
-                  </th>
-
-                  <th className="px-3 py-3 text-right font-semibold">
-                    Montant
-                  </th>
-
-                  <th className="px-3 py-3 text-right font-semibold">
-                    Actions
-                  </th>
+                  <th className="px-3 py-3 font-semibold">Dépense</th>
+                  <th className="px-3 py-3 font-semibold">Chantier</th>
+                  <th className="px-3 py-3 font-semibold">Catégorie</th>
+                  <th className="px-3 py-3 font-semibold">Date</th>
+                  <th className="px-3 py-3 text-right font-semibold">HT</th>
+                  <th className="px-3 py-3 text-right font-semibold">TVA</th>
+                  <th className="px-3 py-3 text-right font-semibold">TTC</th>
+                  <th className="px-3 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
-
               <tbody className="divide-y divide-[#EEF0EA]">
                 {depensesFiltrees.map((depense) => (
-                  <tr
-                    key={depense.id}
-                    className="transition hover:bg-[#FAFAF7]"
-                  >
+                  <tr key={depense.id} className="transition hover:bg-[#FAFAF7]">
                     <td className="px-3 py-4">
                       <p className="font-semibold text-[#203B36]">
                         {depense.description}
                       </p>
-
                       <p className="mt-1 text-xs text-[#87918A]">
-                        {depense.fournisseur ||
-                          "Fournisseur non renseigné"}
-
-                        {depense.reference
-                          ? ` · ${depense.reference}`
-                          : ""}
+                        {depense.fournisseur || "Fournisseur non renseigné"}
+                        {depense.reference ? ` · ${depense.reference}` : ""}
                       </p>
                     </td>
-
                     <td className="px-3 py-4 text-[#52615D]">
                       {depense.chantierNom}
                     </td>
-
                     <td className="px-3 py-4">
                       <span className="rounded-full bg-[#E7EEEA] px-2.5 py-1.5 text-xs font-semibold text-[#315C48]">
                         {depense.categorie}
                       </span>
                     </td>
-
                     <td className="whitespace-nowrap px-3 py-4 text-[#78837D]">
                       {afficherDate(depense.date)}
                     </td>
-
-                    <td className="whitespace-nowrap px-3 py-4 text-right font-bold text-[#203B36]">
-                      {euros(depense.montant)}
+                    <td className="whitespace-nowrap px-3 py-4 text-right text-[#52615D]">
+                      {euros(depense.montantHt ?? depense.montant)}
                     </td>
-
+                    <td className="whitespace-nowrap px-3 py-4 text-right text-[#52615D]">
+                      {euros(depense.montantTva ?? 0)}
+                      <span className="block text-xs text-[#87918A]">
+                        {depense.tauxTva ?? 0} %
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-4 text-right font-bold text-[#203B36]">
+                      {euros(depense.montantTtc ?? depense.montant)}
+                    </td>
                     <td className="px-3 py-4">
                       <div className="flex justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() =>
-                            modifierDepense(depense)
-                          }
+                          onClick={() => modifierDepense(depense)}
                           className="rounded-lg border border-[#DDE3DA] px-3 py-2 text-xs font-semibold text-[#315C48] hover:bg-[#E7F0E7]"
                         >
                           Modifier
                         </button>
-
                         <button
                           type="button"
-                          onClick={() =>
-                            supprimerDepense(depense)
-                          }
+                          onClick={() => supprimerDepense(depense)}
                           className="rounded-lg border border-[#EAD7CC] px-3 py-2 text-xs font-semibold text-[#A65E36] hover:bg-[#F8EADF]"
                         >
                           Supprimer
@@ -994,7 +995,6 @@ export default function DepensesPage() {
                   </tr>
                 ))}
               </tbody>
-
               <tfoot>
                 <tr className="border-t-2 border-[#E4E7DF]">
                   <td
@@ -1003,17 +1003,31 @@ export default function DepensesPage() {
                   >
                     Total des résultats affichés
                   </td>
-
-                  <td className="whitespace-nowrap px-3 py-4 text-right font-bold text-[#203B36]">
+                  <td className="px-3 py-4 text-right font-semibold text-[#52615D]">
                     {euros(
                       depensesFiltrees.reduce(
                         (total, depense) =>
-                          total + depense.montant,
+                          total + (depense.montantHt ?? depense.montant),
                         0
                       )
                     )}
                   </td>
-
+                  <td className="px-3 py-4 text-right font-semibold text-[#52615D]">
+                    {euros(
+                      depensesFiltrees.reduce(
+                        (total, depense) => total + (depense.montantTva ?? 0),
+                        0
+                      )
+                    )}
+                  </td>
+                  <td className="px-3 py-4 text-right font-bold text-[#203B36]">
+                    {euros(
+                      depensesFiltrees.reduce(
+                        (total, depense) => total + depense.montant,
+                        0
+                      )
+                    )}
+                  </td>
                   <td />
                 </tr>
               </tfoot>
@@ -1023,10 +1037,9 @@ export default function DepensesPage() {
       </section>
 
       <p className="text-xs leading-5 text-[#929B94]">
-        Les dépenses sont enregistrées dans le stockage local de
-        ce navigateur. Le budget restant correspond au budget
-        prévu moins les dépenses saisies ; il ne représente pas
-        à lui seul le bénéfice comptable du chantier.
+        Les dépenses sont enregistrées dans Supabase. Le budget restant
+        correspond au budget prévu moins les dépenses TTC enregistrées ;
+        il ne représente pas à lui seul le bénéfice comptable du chantier.
       </p>
     </div>
   );
