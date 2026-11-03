@@ -1,0 +1,131 @@
+export const DEVISES = ["EUR", "XOF", "XAF", "USD", "GBP", "MAD", "DZD"] as const;
+
+export type Parametres = {
+  nom: string;
+  responsable: string;
+  adresse: string;
+  codePostal: string;
+  ville: string;
+  pays: string;
+  telephone: string;
+  email: string;
+  siteWeb: string;
+  identifiantLegal: string;
+  numeroTVA: string;
+  devise: string;
+  formatDate: string;
+  couleur: string;
+  banque: string;
+  iban: string;
+  bic: string;
+  delaiPaiement: string;
+  conditionsPaiement: string;
+  mentionsLegales: string;
+};
+
+export const PARAMETRES_PAR_DEFAUT: Parametres = {
+  nom: "",
+  responsable: "",
+  adresse: "",
+  codePostal: "",
+  ville: "",
+  pays: "France",
+  telephone: "",
+  email: "",
+  siteWeb: "",
+  identifiantLegal: "",
+  numeroTVA: "",
+  devise: "EUR",
+  formatDate: "DD/MM/YYYY",
+  couleur: "#173D3A",
+  banque: "",
+  iban: "",
+  bic: "",
+  delaiPaiement: "30",
+  conditionsPaiement: "Paiement par virement bancaire.",
+  mentionsLegales: "",
+};
+
+// Correspondance champ de l'application -> colonne SQL
+const COLONNES: Record<keyof Parametres, string> = {
+  nom: "nom",
+  responsable: "responsable",
+  adresse: "adresse",
+  codePostal: "code_postal",
+  ville: "ville",
+  pays: "pays",
+  telephone: "telephone",
+  email: "email",
+  siteWeb: "site_web",
+  identifiantLegal: "identifiant_legal",
+  numeroTVA: "numero_tva",
+  devise: "devise",
+  formatDate: "format_date",
+  couleur: "couleur",
+  banque: "banque",
+  iban: "iban",
+  bic: "bic",
+  delaiPaiement: "delai_paiement",
+  conditionsPaiement: "conditions_paiement",
+  mentionsLegales: "mentions_legales",
+};
+
+const LONGUEURS_MAX: Partial<Record<keyof Parametres, number>> = {
+  conditionsPaiement: 1000,
+  mentionsLegales: 3000,
+  adresse: 300,
+  iban: 40,
+  bic: 20,
+  couleur: 7,
+  formatDate: 20,
+};
+
+export function fromRow(row: Record<string, unknown> | null): Parametres {
+  if (!row) return { ...PARAMETRES_PAR_DEFAUT };
+
+  const out = { ...PARAMETRES_PAR_DEFAUT } as Record<string, string>;
+  for (const [cle, col] of Object.entries(COLONNES)) {
+    const v = row[col];
+    if (v !== null && v !== undefined) out[cle] = String(v);
+  }
+  return out as unknown as Parametres;
+}
+
+export function parseParametres(
+  body: Record<string, unknown>,
+): { row: Record<string, string | number> } | { error: string } {
+  const row: Record<string, string | number> = {};
+
+  for (const cle of Object.keys(COLONNES) as (keyof Parametres)[]) {
+    const brut = body[cle];
+    if (brut === undefined) continue;
+    if (typeof brut !== "string") return { error: `Champ « ${cle} » invalide.` };
+
+    const valeur = brut.trim();
+    if (valeur.length > (LONGUEURS_MAX[cle] ?? 200)) {
+      return { error: `Champ « ${cle} » trop long.` };
+    }
+
+    if (cle === "devise" && !(DEVISES as readonly string[]).includes(valeur)) {
+      return { error: "Devise invalide." };
+    }
+    if (cle === "couleur" && !/^#[0-9A-Fa-f]{6}$/.test(valeur)) {
+      return { error: "Couleur invalide." };
+    }
+    if (cle === "email" && valeur && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valeur)) {
+      return { error: "Adresse e-mail invalide." };
+    }
+    if (cle === "delaiPaiement") {
+      const n = Number(valeur);
+      if (!Number.isInteger(n) || n < 0 || n > 365) {
+        return { error: "Le délai de paiement doit être compris entre 0 et 365 jours." };
+      }
+      row[COLONNES[cle]] = n;
+      continue;
+    }
+
+    row[COLONNES[cle]] = valeur;
+  }
+
+  return { row };
+}
