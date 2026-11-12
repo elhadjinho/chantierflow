@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { Download } from "lucide-react";
+
 type LigneDocument = {
   id: number;
   designation: string;
@@ -31,6 +33,17 @@ type ParametresEntreprise = {
   delaiPaiement: string;
   conditionsPaiement: string;
   mentionsLegales: string;
+    // BTP
+  assuranceNom?: string;
+  assuranceNumero?: string;
+  assuranceAssureur?: string;
+  formeJuridique?: string;
+  capitalSocial?: string;
+  rcsVille?: string;
+  rcsNumero?: string;
+  tauxPenalites?: string;
+  indemnitéRecouvrement?: string;
+  mentionAutoliquidation?: string;
 };
 
 type DocumentPDFProps = {
@@ -82,7 +95,7 @@ function echapperHTML(valeur: unknown): string {
 }
 
 function formaterDate(date: string, format: string): string {
-  if (!date) return "â";
+  if (!date) return "-";
 
   const morceaux = date.slice(0, 10).split("-");
 
@@ -154,7 +167,7 @@ export default function DocumentPDF({
     try {
       if (!fenetre) {
         alert(
-          "Le navigateur a bloquÃ© la fenÃªtre du document. Autorisez les fenÃªtres pop-up puis rÃ©essayez."
+          "Le navigateur a bloqué la fenêtre du document. Autorisez les fenêtres pop-up puis réessayez."
         );
         return;
       }
@@ -189,10 +202,8 @@ export default function DocumentPDF({
 
       
 
-      const totalDocument =
-        typeof montant === "number" && Number.isFinite(montant)
-          ? montant
-          : sousTotal;
+      const totalDocument = totalTTC;
+    
 
       const estFacture = type === "facture";
       const titre = estFacture ? "FACTURE" : "DEVIS";
@@ -219,7 +230,7 @@ export default function DocumentPDF({
         [entreprise.codePostal, entreprise.ville].filter(Boolean).join(" "),
         entreprise.pays,
         entreprise.telephone
-          ? `TÃ©l. : ${entreprise.telephone}`
+          ? `Tél. : ${entreprise.telephone}`
           : "",
         entreprise.email,
         entreprise.siteWeb,
@@ -253,6 +264,38 @@ export default function DocumentPDF({
             /\n/g,
             "<br>"
           )
+        : "";
+      const lignesAutoliquidation = lignesSecurisees.filter(
+          (l) => Number(l.tauxTVA ?? 20) === 0
+        );
+      const aAutoliquidation = lignesAutoliquidation.length > 0;
+      const mentionsBTP: string[] = [];
+      if (entreprise.assuranceNom || entreprise.assuranceNumero){
+        const parties = [
+          "Assurance décennale :",
+          entreprise.assuranceAssureur,
+          entreprise.assuranceNom,
+          entreprise.assuranceNumero ? `n° ${entreprise.assuranceNumero}`: "",
+        ].filter(Boolean);
+        mentionsBTP.push(parties.join(" "));
+      }
+      if (entreprise.formeJuridique || entreprise.capitalSocial ){
+        const parties = [
+          entreprise.formeJuridique,
+          entreprise.capitalSocial ? `capital ${entreprise.capitalSocial}`: "",
+          entreprise.rcsVille && entreprise.rcsNumero
+            ? `RCS ${entreprise.rcsVille} ${entreprise.rcsNumero}`
+            : "",
+        ].filter(Boolean)
+        mentionsBTP.push(parties.join(" - "));
+      }
+      if(aAutoliquidation && entreprise.mentionAutoliquidation){
+        mentionsBTP.push(entreprise.mentionAutoliquidation)
+      }
+      const mentionsBTPHTML = mentionsBTP.length > 0
+        ? mentionsBTP
+            .map((m) => `<div>${echapperHTML(m)}</div>`)
+            .join("")
         : "";
 
       const dateDocument = formaterDate(date, entreprise.formatDate);
@@ -533,7 +576,7 @@ export default function DocumentPDF({
               <div>
                 <div class="document-title">${titre}</div>
                 <div class="document-number">
-                  NÂ° ${echapperHTML(numero)}
+                  N° ${echapperHTML(numero)}
                 </div>
 
                 ${
@@ -557,13 +600,13 @@ export default function DocumentPDF({
               <div>
                 <div class="label">Informations du document</div>
                 <div>
-                  <strong>Date d'Ã©mission :</strong>
+                  <strong>Date d'émission :</strong>
                   ${echapperHTML(dateDocument)}
                 </div>
 
                 ${
                   dateLimite
-                    ? `<div><strong>ÃchÃ©ance :</strong> ${echapperHTML(
+                    ? `<div><strong>Echéance :</strong> ${echapperHTML(
                         dateLimite
                       )}</div>`
                     : ""
@@ -571,7 +614,7 @@ export default function DocumentPDF({
 
                 ${
                   estFacture && !dateLimite && entreprise.delaiPaiement
-                    ? `<div><strong>DÃ©lai de paiement :</strong> ${echapperHTML(
+                    ? `<div><strong>Délai de paiement :</strong> ${echapperHTML(
                         entreprise.delaiPaiement === "Comptant"
                           ? "Comptant"
                           : `${entreprise.delaiPaiement} jours`
@@ -584,8 +627,8 @@ export default function DocumentPDF({
             <table>
               <thead>
                 <tr>
-                  <th style="width: 40%">DÃ©signation</th>
-                  <th style="text-align:right">QuantitÃ©</th>
+                  <th style="width: 40%">Désignation</th>
+                  <th style="text-align:right">Quantité</th>
                   <th style="text-align:right">Prix U. HT</th>
                   <th style="text-align:right">TVA</th>
                   <th style="text-align:right">Total</th>
@@ -595,7 +638,7 @@ export default function DocumentPDF({
               <tbody>
                 ${
                   lignesHTML ||
-                  `<tr><td colspan="4" class="empty">Aucune ligne dans ce document.</td></tr>`
+                  `<tr><td colspan="5" class="empty">Aucune ligne dans ce document.</td></tr>`
                 }
               </tbody>
             </table>
@@ -608,7 +651,7 @@ export default function DocumentPDF({
                     formaterMontant(sousTotal, entreprise.devise)
                   )}</strong>
                 </div>
-                ${Array.from(groupesTVA.values()).map(g => `
+                ${Array.from(groupesTVA.values()).sort((a,b) => b.taux - a.taux).map( (g) => `
                   <div class="total-row">
                     <span>TVA ${g.taux === 0 ? 'Autoliquidation' : g.taux + ' %'}</span>
                     <span>${echapperHTML(formaterMontant(g.tva, entreprise.devise))}</span>
@@ -624,7 +667,7 @@ export default function DocumentPDF({
                 <div class="total-row grand-total">
                   <span>TOTAL TTC</span>
                   <span>${echapperHTML(
-                    formaterMontant(totalTTC, entreprise.devise)
+                    formaterMontant(totalDocument, entreprise.devise)
                   )}</span>
                 </div>
               </div>
@@ -645,18 +688,26 @@ export default function DocumentPDF({
               coordonneesBancaires
                 ? `
                   <section class="section">
-                    <div class="section-title">CoordonnÃ©es bancaires</div>
+                    <div class="section-title">Coordonnées bancaires</div>
                     <div>${coordonneesBancaires}</div>
                   </section>
                 `
                 : ""
+            }
+            ${mentionsBTPHTML ?`
+              <section class="section">
+                <div class="section-title">Mentions légales</div>
+                <div class="mentions-legales">${mentionsBTPHTML}</div>
+              </section>
+
+              `: ""
             }
 
             ${
               mentionsLegales
                 ? `
                   <section class="section">
-                    <div class="section-title">Mentions complÃ©mentaires</div>
+                    <div class="section-title">Mentions complémentaires</div>
                     <div>${mentionsLegales}</div>
                   </section>
                 `
@@ -665,10 +716,10 @@ export default function DocumentPDF({
 
             <footer class="footer">
               ${echapperHTML(entreprise.nom || "Votre entreprise")}
-              ${entreprise.email ? ` Â· ${echapperHTML(entreprise.email)}` : ""}
-              ${entreprise.telephone ? ` Â· ${echapperHTML(entreprise.telephone)}` : ""}
+              ${entreprise.email ? ` · ${echapperHTML(entreprise.email)}` : ""}
+              ${entreprise.telephone ? ` · ${echapperHTML(entreprise.telephone)}` : ""}
               <br />
-              Document gÃ©nÃ©rÃ© avec ChantierFlow
+              Document généré avec ChantierFlow
             </footer>
           </body>
         </html>
@@ -693,8 +744,8 @@ export default function DocumentPDF({
       disabled={generation}
       className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#D9E2D7] bg-white px-4 py-2.5 text-sm font-semibold text-[#173D3A] transition hover:bg-[#EEF3EC] disabled:cursor-not-allowed disabled:opacity-50"
     >
-      <span aria-hidden="true">â</span>
-      {generation ? "PrÃ©paration..." : `Exporter ${type.toUpperCase()} en PDF`}
+      <Download size={16} strokeWidth={2} aria-hidden="true" />
+      {generation ? "Préparation..." : `Exporter ${type.toUpperCase()} en PDF`}
     </button>
   );
 }

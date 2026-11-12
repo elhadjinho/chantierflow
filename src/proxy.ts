@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Pages accessibles sans être connecté.
-const ROUTES_PUBLIQUES = ["/connexion", "/inscription", "/auth"];
+
+const ROUTES_PUBLIQUES = ["/connexion", "/inscription", "/auth", "/rejoindre", "/signer"];
 
 function estPublique(pathname: string) {
   return ROUTES_PUBLIQUES.some(

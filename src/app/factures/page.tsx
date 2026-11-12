@@ -21,6 +21,8 @@ type Facture = {
   devisNumero: string;
   clientId: string;
   clientNom: string;
+  chantierId: string;
+  chantierNom: string;
   date: string;
   montant: number;
   statut: StatutFacture;
@@ -130,6 +132,8 @@ function normaliserFacture(
     devisNumero: String(facture.devisNumero ?? "—"),
     clientId: String(facture.clientId ?? ""),
     clientNom: String(facture.clientNom ?? "Client inconnu"),
+    chantierId: String(facture.chantierId ?? ""),
+    chantierNom: String(facture.chantierNom ?? ""),
     date: String(facture.date ?? ""),
     montant: Math.max(0, nombreValide(facture.montant)),
     statut: normaliserStatut(facture.statut),
@@ -706,6 +710,12 @@ export default function FacturesPage() {
                       <h3 className="mt-3 break-words text-lg font-bold text-[#203B38]">
                         {facture.clientNom}
                       </h3>
+                      <h3 className="mt-3 break-words text-lg font-bold text-[#203B38]">
+                        {facture.chantierNom && (
+                           <span className="text-xs text-[#829087]">🏗️ {facture.chantierNom}</span>
+                        )}
+                      </h3>
+
 
                       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#829087] sm:text-sm">
                         <span>Émise le {formaterDate(facture.date)}</span>

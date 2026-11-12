@@ -136,6 +136,8 @@ export default function RapportsPage() {
   const [charge, setCharge] = useState(false);
   const [periode, setPeriode] = useState<"3" | "6" | "12">("6");
   const [onglet, setOnglet] = useState<"finances" | "chantiers">("finances");
+  const [exportEnCours, setExportEnCours] = useState(false);
+  const anneeSelectionnee = dateReference?.getFullYear() ?? new Date().getFullYear();
 
   useEffect(() => {
     let actif = true;
@@ -199,6 +201,35 @@ export default function RapportsPage() {
       actif = false;
     };
   }, []);
+
+  async function exporterFEC(annee: number){
+    if (exportEnCours) return;
+    setExportEnCours(true);
+    try {
+      const reponse = await fetch(`/api/export/fec?annee=${annee}`,{
+        cache: "no-store",
+      });
+
+      if(!reponse.ok){
+        const json = await reponse.json() as { error?: string};
+        throw new Error(json.error ?? "Erreur d'export.");
+      }
+      const blob = await reponse.blob();
+      const nomFichier = reponse.headers
+        .get("Content-Disposition")
+        ?.match(/filename="([^"]+)"/)?.[1] ?? `FEC${annee}.txt`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = nomFichier;
+      a.click();
+      URL.revokeObjectURL(url);
+    }catch(error){
+      alert(error instanceof Error ? error.message : "Erreur d'export FEC.");
+    } finally{
+      setExportEnCours(false);
+    }
+  }
 
   const debutPeriode = useMemo(() => {
     if (!dateReference) return null;
@@ -461,6 +492,7 @@ export default function RapportsPage() {
           <button onClick={exporterCSV} className={bouton}>
             ↓ Exporter le rapport CSV
           </button>
+
         </header>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -486,6 +518,13 @@ export default function RapportsPage() {
             >
               Analyse des chantiers
             </button>
+            <button
+              onClick={() => void exporterFEC(anneeSelectionnee)}
+              disabled={exportEnCours}
+              className="flex items-center gap-2 rounded-xl border border-[#DCE3DA] bg-white px-4 py-2.5 text-sm font-semibold text-[#304D45] hover:bg-[#EBF0E8] disabled:opacity-60"
+              >
+                {exportEnCours ? "Export...":"📊 Export FEC" }
+              </button>
           </div>
 
           <label className="flex items-center gap-2 text-sm text-[#61756a]">

@@ -10,6 +10,7 @@ import {
   parseChantierBody,
   toChantier,
 } from "../../../lib/api/chantiers";
+import { verifierLimite } from "../../../lib/api/limites";
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -39,6 +40,8 @@ export async function POST(request: NextRequest) {
 
   const ctx = await getAuthContext();
   if (isResponse(ctx)) return ctx.response;
+  const limite = await verifierLimite(ctx.supabase, ctx.organizationId, "clients");
+  if (limite) return limite;
 
   if (ctx.role === "accountant") {
     return jsonError("Votre rÃ´le ne permet pas de crÃ©er un chantier.", 403);

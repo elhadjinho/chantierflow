@@ -1,3 +1,4 @@
+
 import { NextResponse, type NextRequest } from "next/server";
 import {
   getAuthContext,
@@ -5,7 +6,11 @@ import {
   jsonError,
   readJsonObject,
 } from "../../../lib/api/context";
-import { DEPENSE_SELECT, parseDepenseBody, toDepense } from "../../../lib/api/depenses";
+import {
+  DEPENSE_SELECT,
+  parseDepenseBody,
+  toDepense,
+} from "../../../lib/api/depenses";
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -19,20 +24,33 @@ export async function GET() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    console.error("Erreur lecture dÃ©penses :", error.code);
-    return jsonError("Impossible de charger les dÃ©penses.", 500);
+    console.error("Erreur lecture dépenses :", {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+    });
+
+    return jsonError("Impossible de charger les dépenses.", 500);
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return NextResponse.json({ depenses: (data ?? []).map((r: any) => toDepense(r)) });
+  return NextResponse.json({
+    depenses: (data ?? []).map((row) => toDepense(row)),
+  });
 }
 
 export async function POST(request: NextRequest) {
   const body = await readJsonObject(request);
-  if (!body) return jsonError("DonnÃ©es invalides.", 400);
+
+  if (!body) {
+    return jsonError("Données invalides.", 400);
+  }
 
   const parsed = parseDepenseBody(body, false);
-  if ("error" in parsed) return jsonError(parsed.error, 400);
+
+  if ("error" in parsed) {
+    return jsonError(parsed.error, 400);
+  }
 
   const ctx = await getAuthContext();
   if (isResponse(ctx)) return ctx.response;
@@ -40,7 +58,6 @@ export async function POST(request: NextRequest) {
   const { data, error } = await ctx.supabase
     .from("depenses")
     .insert({
-      catégorie: "Autre",
       ...parsed.data,
       organization_id: ctx.organizationId,
       created_by: ctx.user.id,
@@ -49,16 +66,32 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error) {
-    console.error("Erreur crÃ©ation dÃ©pense :", error.code);
+    console.error("Erreur création dépense :", {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+    });
+
     if (error.code === "23503") {
-      return jsonError("Ce chantier n'existe pas dans votre entreprise.", 400);
+      return jsonError(
+        "Ce chantier n'existe pas dans votre entreprise.",
+        400,
+      );
     }
+
     if (error.code === "42501") {
-      return jsonError("Votre rÃ´le ne permet pas d'ajouter une dÃ©pense.", 403);
+      return jsonError(
+        "Votre rôle ne permet pas d'ajouter une dépense.",
+        403,
+      );
     }
-    return jsonError("Impossible d'enregistrer cette dÃ©pense.", 400);
+
+    return jsonError("Impossible d'enregistrer cette dépense.", 400);
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return NextResponse.json({ depense: toDepense(data as any) }, { status: 201 });
+  return NextResponse.json(
+    { depense: toDepense(data) },
+    { status: 201 },
+  );
 }

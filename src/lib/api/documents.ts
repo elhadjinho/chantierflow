@@ -82,12 +82,14 @@ function nomClient(c: ClientJoin) {
 }
 
 export const DEVIS_SELECT =
-  "id, numero, client_id, date, statut, lignes, clients(nom, entreprise)";
+  "id, numero, client_id, chantier_id, chantier_nom, date, statut, lignes, clients(nom, entreprise)";
 
 export function toDevis(row: {
   id: string;
   numero: string;
   client_id: string;
+  chantier_id: string | null;
+  chantier_nom: string;
   date: string;
   statut: string;
   lignes: Ligne[];
@@ -98,6 +100,8 @@ export function toDevis(row: {
     numero: row.numero,
     clientId: row.client_id,
     clientNom: nomClient(row.clients),
+    chantierId: row.chantier_id ?? "",
+    chantierNom: row.chantier_nom ?? "",
     date: row.date,
     statut: row.statut as StatutDevis,
     lignes: Array.isArray(row.lignes) ? row.lignes : [],
@@ -105,7 +109,7 @@ export function toDevis(row: {
 }
 
 export const FACTURE_SELECT =
-  "id, numero, devis_id, devis_numero, client_id, client_nom, date, montant, statut, lignes";
+  "id, numero, devis_id, devis_numero, client_id, client_nom, chantier_id, chantier_nom, date, montant, statut, lignes";
 
 export function toFacture(row: {
   id: string;
@@ -114,6 +118,8 @@ export function toFacture(row: {
   devis_numero: string;
   client_id: string;
   client_nom: string;
+  chantier_id: string | null;
+  chantier_nom: string;
   date: string;
   montant: number | string;
   statut: string;
@@ -126,6 +132,8 @@ export function toFacture(row: {
     devisNumero: row.devis_numero || "—",
     clientId: row.client_id,
     clientNom: row.client_nom,
+    chantierId: row.chantier_id ?? "",
+    chantierNom: row.chantier_nom ?? "",
     date: row.date,
     montant: Number(row.montant) || 0,
     statut: row.statut as "À payer" | "Payée" | "En retard",

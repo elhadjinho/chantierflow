@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "../../../../lib/supabase/server";
-
+import { getAuthContext, isResponse, jsonError } from "../../../../lib/api/context";
 export async function GET() {
   try {
     const supabase = await createClient();
@@ -105,6 +105,7 @@ export async function GET() {
         email: user.email ?? null,
         avatarUrl: profile?.avatar_url ?? null,
       },
+      user: { id: user.id},
     });
   } catch (error) {
     console.error(

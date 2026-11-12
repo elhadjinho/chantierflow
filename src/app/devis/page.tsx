@@ -1,8 +1,9 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState, type FormEvent } from "react";
 import DocumentPDF from "../../components/document-pdf";
 import Link from "next/link";
+import { envoyerEmail } from "../../lib/email";
 
 type Client = {
   id: string;
@@ -17,7 +18,7 @@ type LigneDevis = {
   designation: string;
   quantite: number;
   prixUnitaire: number;
-  tauxTVA: 0 | 5.5 | 10 | 20;  // ← nouveau
+  tauxTVA: 0 | 5.5 | 10 | 20;  // â nouveau
 };
 
 type StatutDevis = "Brouillon" | "Envoyé" | "Accepté" | "Refusé";
@@ -27,6 +28,8 @@ type Devis = {
   numero: string;
   clientId: string;
   clientNom: string;
+  chantierId: string;
+  chantierNom: string;
   date: string;
   statut: StatutDevis;
   lignes: LigneDevis[];
@@ -136,6 +139,8 @@ export default function DevisPage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [clientId, setClientId] = useState("");
+  const [chantierId, setChantierId] = useState("");
+  const [chantiers, setChantiers] = useState<{ id: string; nom: string }[]>([]);
   const [designation, setDesignation] = useState("");
   const [quantite, setQuantite] = useState("1");
   const [prixUnitaire, setPrixUnitaire] = useState("");
@@ -150,10 +155,12 @@ export default function DevisPage() {
 
     async function charger() {
       try {
-        const [resDevis, resClients] = await Promise.all([
+        const [resDevis, resClients, resChantiers] = await Promise.all([
           appelApi<{ devis: Devis[] }>("/api/devis"),
           appelApi<{ clients: Client[] }>("/api/clients"),
+          appelApi<{ chantiers: { id: string; nom: string}[]}>("/api/chantiers"),
         ]);
+        setChantiers(resChantiers.chantiers)
 
         if (!actif) return;
 
@@ -248,6 +255,7 @@ export default function DevisPage() {
           method: "POST",
           body: JSON.stringify({
             clientId: client.id,
+            chantierId: chantierId || undefined,
             date,
             lignes: [
               {
@@ -277,8 +285,46 @@ export default function DevisPage() {
       setEnCours(false);
     }
   }
+  async function envoyerParEmail(item: Devis){
+    const message = window.prompt(
+      `Message personnalisé pour ${item.clientNom} (optionnel) :`,
+      `Veuillez trouver ci-joint votre devis nÂ° ${item.numero}.`
+    );
+    if(message === null) return;
 
-  // Accepter un devis crée automatiquement la facture côté serveur.
+    try{
+      await appelApi("/api/email/document", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "devis",
+          documentId: item.id,
+          message,
+        }),
+      });
+      setErreurGlobale("");
+      alert(`Email envoyé à ${item.clientNom}`);
+
+    } catch(error){
+      setErreurGlobale(
+        error instanceof Error ? error.message : "Impossible d'envoyer l'e-mail."
+      );
+    }
+  }
+  function copierLienSignature(item: Devis) {
+  // Le token vient du devis — on le lit depuis une route dédiée
+  // Pour l'instant on génère le lien via l'API
+  void fetch(`/api/devis/${item.id}/token`)
+    .then((r) => r.json())
+    .then((data: { token?: string }) => {
+      if (!data.token) return;
+      const lien = `${window.location.origin}/signer?token=${data.token}`;
+      void navigator.clipboard.writeText(lien);
+      alert(`Lien de signature copié !\n\n${lien}`);
+    })
+    .catch(() => alert("Impossible de récupérer le lien."));
+  }
+
+  // Accepter un devis crÃ©e automatiquement la facture cÃ´tÃ© serveur.
   async function changerStatut(id: string, statut: StatutDevis) {
     const devisModifie = devis.find((item) => item.id === id);
 
@@ -305,6 +351,7 @@ export default function DevisPage() {
       );
     }
   }
+ 
 
   async function supprimerDevis(id: string) {
     const item = devis.find((devisItem) => devisItem.id === id);
@@ -312,7 +359,7 @@ export default function DevisPage() {
     if (!item) return;
 
     const confirme = window.confirm(
-      "Supprimer définitivement ce devis ? Une facture déjà créée à partir de ce devis sera conservée.",
+      "Supprimer définitivement ce devis ? Une facture déjà  créée à partir de ce devis sera conservée.",
     );
 
     if (!confirme) return;
@@ -343,7 +390,7 @@ export default function DevisPage() {
           </div>
         )}
 
-        {/* En-tête */}
+        {/* En-tÃªte */}
         <div className="mb-8">
           <Link
             href="/"
@@ -366,7 +413,7 @@ export default function DevisPage() {
 
               <p className="mt-2 max-w-xl text-sm leading-6 text-[#687771] sm:text-base">
                 Créez vos propositions commerciales et suivez
-                chaque étape, de l&apos;envoi à l&apos;acceptation.
+                chaque Etape, de l&apos;envoi à l&apos;acceptation.
               </p>
             </div>
 
@@ -376,7 +423,7 @@ export default function DevisPage() {
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#173D3A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#24544D] focus:outline-none focus:ring-4 focus:ring-[#B8D0B7]/60"
             >
               <span className="text-xl leading-none">
-                {formOpen ? "×" : "+"}
+                {formOpen ? "A" : "+"}
               </span>
               {formOpen ? "Fermer le formulaire" : "Créer un devis"}
             </button>
@@ -398,7 +445,7 @@ export default function DevisPage() {
               </span>
             </div>
             <p className="mt-4 text-3xl font-bold tracking-tight text-[#173D3A]">
-              {charge ? devis.length : "—"}
+              {charge ? devis.length : "â"}
             </p>
             <p className="mt-1 text-xs text-[#829087]">
               Documents enregistrés
@@ -415,7 +462,7 @@ export default function DevisPage() {
               </span>
             </div>
             <p className="mt-4 break-words text-2xl font-bold tracking-tight text-[#173D3A]">
-              {charge ? euro(montantTotal) : "—"}
+              {charge ? euro(montantTotal) : "-"}
             </p>
             <p className="mt-1 text-xs text-[#829087]">
               Montant cumulé des propositions
@@ -432,7 +479,7 @@ export default function DevisPage() {
               </span>
             </div>
             <p className="mt-4 text-3xl font-bold tracking-tight text-[#173D3A]">
-              {charge ? nombreEnAttente : "—"}
+              {charge ? nombreEnAttente : "-"}
             </p>
             <p className="mt-1 text-xs text-[#829087]">
               Brouillons et devis envoyés
@@ -445,19 +492,19 @@ export default function DevisPage() {
                 Devis acceptés
               </span>
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-lg text-emerald-700">
-                ✓
+                ◷
               </span>
             </div>
             <p className="mt-4 text-3xl font-bold tracking-tight text-[#173D3A]">
-              {charge ? nombreAcceptes : "—"}
+              {charge ? nombreAcceptes : "-"}
             </p>
             <p className="mt-1 break-words text-xs text-[#829087]">
-              Valeur acceptée : {charge ? euro(montantAccepte) : "—"}
+              Valeur acceptée : {charge ? euro(montantAccepte) : "-"}
             </p>
           </div>
         </section>
 
-        {/* Formulaire de création */}
+        {/* Formulaire de crÃ©ation */}
         {formOpen && (
           <section className="mb-8 overflow-hidden rounded-2xl border border-[#DCE5DB] bg-white shadow-[0_8px_28px_rgba(23,61,58,0.06)]">
             <div className="border-b border-[#E9ECE5] bg-[#F0F4ED] px-5 py-5 sm:px-7">
@@ -512,6 +559,21 @@ export default function DevisPage() {
                         ))}
                       </select>
                     </label>
+                    <label className="block">
+                      <span className="mb-2 block text-sm font-semibold text-[#304D45]">
+                        Chantier <span className="text-xs font-normal text-[#829087]">(Optionnel)</span>
+                      </span>
+                      <select
+                        value={chantierId}
+                        onChange={(e)=>setChantierId(e.target.value)}
+                        className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#B8D0B7]/30"
+                        >
+                          <option value="">- Aucun chaniter -</option>
+                          {chantiers.map((c)=>(
+                            <option key={c.id} value={c.id}>{c.nom}</option>
+                          ))}
+                        </select>
+                    </label>
 
                     <label className="block">
                       <span className="mb-2 block text-sm font-semibold text-[#304D45]">
@@ -548,7 +610,7 @@ export default function DevisPage() {
                         onChange={(event) =>
                           setDesignation(event.target.value)
                         }
-                        placeholder="Ex. Rénovation, peinture, main-d'œuvre..."
+                        placeholder="Ex. Rénovation, peinture, main-d'oêuvre..."
                         className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition placeholder:text-[#9AA69E] focus:border-[#71947C] focus:ring-4 focus:ring-[#B8D0B7]/30"
                       />
                     </label>
@@ -574,7 +636,7 @@ export default function DevisPage() {
 
                       <label className="block">
                         <span className="mb-2 block text-sm font-semibold text-[#304D45]">
-                          Prix unitaire (€){" "}
+                          Prix unitaire(€){" "}
                           <span className="text-[#B96F4D]">*</span>
                         </span>
                         <input
@@ -603,7 +665,7 @@ export default function DevisPage() {
                           <option value={20}>20 % (taux normal)</option>
                           <option value={10}>10 % (taux intermédiaire)</option>
                           <option value={5.5}>5,5 % (taux réduit)</option>
-                          <option value={0}>0 % — Autoliquidation TVA</option>
+                          <option value={0}>0 % - Autoliquidation TVA</option>
                         </select>
                       </label>
                     </div>
@@ -619,7 +681,7 @@ export default function DevisPage() {
                         <span className="ml-2 text-sm font-medium text-[#829087]">TTC</span>
                       </p>
                       <p className="mt-1 text-xs text-[#829087]">
-                        HT : {euro(totalLigne)} · TVA {tauxTVA} % : {euro(totalLigne * tauxTVA / 100)}
+                        HT : {euro(totalLigne)} . TVA {tauxTVA} % : {euro(totalLigne * tauxTVA / 100)}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-3">
@@ -659,7 +721,7 @@ export default function DevisPage() {
 
               <span className="inline-flex w-fit items-center gap-2 rounded-full bg-[#EEF3EC] px-3.5 py-2 text-sm font-semibold text-[#315D4E]">
                 <span className="h-2 w-2 rounded-full bg-[#71947C]" />
-                {charge ? devis.length : "…"} document(s)
+                {charge ? devis.length : "..."} document(s)
               </span>
             </div>
 
@@ -675,7 +737,7 @@ export default function DevisPage() {
                   type="search"
                   value={recherche}
                   onChange={(event) => setRecherche(event.target.value)}
-                  placeholder="Rechercher un numéro, un client, une prestation..."
+                  placeholder="Rechercher un numÃ©ro, un client, une prestation..."
                   aria-label="Rechercher un devis"
                   className="min-h-12 w-full rounded-xl border border-[#E0E5DD] bg-[#FCFCFA] py-3 pl-11 pr-4 text-sm text-[#203B38] outline-none transition placeholder:text-[#9AA69E] focus:border-[#71947C] focus:bg-white focus:ring-4 focus:ring-[#B8D0B7]/25"
                 />
@@ -772,12 +834,19 @@ export default function DevisPage() {
                           <h3 className="mt-3 break-words text-lg font-bold text-[#203B38]">
                             {item.clientNom}
                           </h3>
+                          <h3 className="mt-3 break-words text-lg font-bold text-[#203B38]">
+                            {item.chantierNom &&(
+                              <span className="mt-1 flex items-center gap-1 text-xs text-[#829087]">
+                                🏗️ {item.chantierNom}
+                              </span>
+                            )}
+                          </h3>
 
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#829087] sm:text-sm">
                             <span>
-                              Émis le {formaterDate(item.date)}
+                              Emis le {formaterDate(item.date)}
                             </span>
-                            <span aria-hidden="true">·</span>
+                            <span aria-hidden="true">A</span>
                             <span>
                               {item.lignes.length} prestation(s)
                             </span>
@@ -792,7 +861,7 @@ export default function DevisPage() {
                                 <span className="break-words text-[#687771]">
                                   {ligne.designation}
                                   <span className="ml-2 text-xs text-[#98A39A]">
-                                    {ligne.quantite} ×{" "}
+                                    {ligne.quantite} × {" "}
                                     {euro(ligne.prixUnitaire)}
                                   </span>
                                 </span>
@@ -855,6 +924,22 @@ export default function DevisPage() {
                             >
                               Supprimer le devis
                             </button>
+                            <button
+                              onClick={() => void envoyerParEmail(item)}
+                              className="rounded-lg border border-[#DCE5DB] bg-white px-3 py-1.5 text-xs font-medium text-[#304D45] hover:bg-[#EBF0E8]"
+                              >
+                               ✉️ Envoyer
+                              </button>
+                              {(item.statut === "Brouillon" || item.statut === "Envoyé") &&(
+                                <button
+                                  onClick={() => copierLienSignature(item)}
+                                  className="rounded-lg border border-[#DCE5DB] bg-white px-3 py-1.5 text-xs font-medium text-[#304D45] hover:bg-[#EBF0E8]" 
+                                  title="Copier le lien de signature"
+                                >
+                                  🔗 Lien de signature
+
+                                </button>
+                              )}
                           </div>
                         </div>
                       </div>
@@ -872,14 +957,14 @@ export default function DevisPage() {
                 {devis.length} devis
               </span>
               <span>
-                Les devis acceptés génèrent automatiquement une facture.
+                Les devis acceptés générent automatiquement une facture.
               </span>
             </div>
           )}
         </section>
 
         <p className="mt-5 text-center text-xs leading-5 text-[#8A968D]">
-          ChantierFlow · Gestion commerciale simplifiée
+          ChantierFlow. Gestion commerciale simplifiée
         </p>
       </div>
     </div>

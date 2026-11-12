@@ -21,6 +21,17 @@ export type Parametres = {
   delaiPaiement: string;
   conditionsPaiement: string;
   mentionsLegales: string;
+  // ---- BTP ----
+  assuranceNom: string;
+  assuranceNumero: string;
+  assuranceAssureur: string;
+  formeJuridique: string;
+  capitalSocial: string;
+  rcsVille: string;
+  rcsNumero: string;
+  tauxPenalites: string;
+  indemnitéRecouvrement: string;
+  mentionAutoliquidation: string;
 };
 
 export const PARAMETRES_PAR_DEFAUT: Parametres = {
@@ -44,9 +55,19 @@ export const PARAMETRES_PAR_DEFAUT: Parametres = {
   delaiPaiement: "30",
   conditionsPaiement: "Paiement par virement bancaire.",
   mentionsLegales: "",
+  assuranceNom: "",
+  assuranceNumero: "",
+  assuranceAssureur: "",
+  formeJuridique: "",
+  capitalSocial: "",
+  rcsVille: "",
+  rcsNumero: "",
+  tauxPenalites: "3 fois le taux légal",
+  indemnitéRecouvrement: "40",
+  mentionAutoliquidation:
+    "TVA non applicable — autoliquidation par le preneur conformément à l'article 283-2 nonies du CGI.",
 };
 
-// Correspondance champ de l'application -> colonne SQL
 const COLONNES: Record<keyof Parametres, string> = {
   nom: "nom",
   responsable: "responsable",
@@ -68,11 +89,22 @@ const COLONNES: Record<keyof Parametres, string> = {
   delaiPaiement: "delai_paiement",
   conditionsPaiement: "conditions_paiement",
   mentionsLegales: "mentions_legales",
+  assuranceNom: "assurance_nom",
+  assuranceNumero: "assurance_numero",
+  assuranceAssureur: "assurance_assureur",
+  formeJuridique: "forme_juridique",
+  capitalSocial: "capital_social",
+  rcsVille: "rcs_ville",
+  rcsNumero: "rcs_numero",
+  tauxPenalites: "taux_penalites",
+  indemnitéRecouvrement: "indemnite_recouvrement",
+  mentionAutoliquidation: "mention_autoliquidation",
 };
 
 const LONGUEURS_MAX: Partial<Record<keyof Parametres, number>> = {
   conditionsPaiement: 1000,
   mentionsLegales: 3000,
+  mentionAutoliquidation: 1000,
   adresse: 300,
   iban: 40,
   bic: 20,
@@ -118,7 +150,7 @@ export function parseParametres(
     if (cle === "delaiPaiement") {
       const n = Number(valeur);
       if (!Number.isInteger(n) || n < 0 || n > 365) {
-        return { error: "Le délai de paiement doit être compris entre 0 et 365 jours." };
+        return { error: "Le délai de paiement doit être entre 0 et 365 jours." };
       }
       row[COLONNES[cle]] = n;
       continue;

@@ -3,45 +3,53 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect, type ReactNode } from "react";
-type EspaceTravail ={
+
+type EspaceTravail = {
   organization: {
-    id: string
-    name: string
-    sector : string
+    id: string;
+    name: string;
+    sector: string;
   };
   member: {
-    role : string;
+    role: string;
     fullName: string | null;
     email: string | null;
     avatarUrl: string | null;
   };
-
 };
-const ROLES: Record<string,string> = {
+
+const ROLES: Record<string, string> = {
   owner: "Propriétaire",
-  admin : "Administrateur",
+  admin: "Administrateur",
   manager: "Gestionnaire",
   accountant: "Comptable",
-  collaborateur: "Collaborateur",
+  collaborator: "Collaborateur",
 };
-function initiales(nom : string): string {
+
+function initiales(nom: string): string {
   const mots = nom.trim().split(/\s+/).filter(Boolean);
   if (mots.length === 0) return "CF";
   return mots
-    .slice(0,2)
-    .map((mot) =>mot.charAt(0).toUpperCase())
+    .slice(0, 2)
+    .map((mot) => mot.charAt(0).toUpperCase())
     .join("");
-};
+}
+
 const navigation = [
-  { href: "/", label: "Tableau de bord", icon: "▦" },
-  { href: "/clients", label: "Clients", icon: "♙" },
-  { href: "/chantiers", label: "Chantiers", icon: "⌂" },
-  { href: "/depenses", label: "Dépenses", icon: "↗" },
-  { href: "/devis", label: "Devis", icon: "▤" },
-  { href: "/factures", label: "Factures", icon: "▧" },
-  { href: "/paiements", label: "Paiements", icon: "€" },
-  { href: "/rapports", label: "Rapports financiers", icon: "▥" },
-  { href: "/parametres", label: "Paramètres", icon: "⚙" },
+  { href: "/", label: "Tableau de bord", icon: "🏠" },
+  { href: "/clients", label: "Clients", icon: "👤" },
+  { href: "/chantiers", label: "Chantiers", icon: "🏗️" },
+  { href: "/depenses", label: "Dépenses", icon: "💸" },
+  { href: "/devis", label: "Devis", icon: "📄" },
+  { href: "/factures", label: "Factures", icon: "🧾" },
+  { href: "/paiements", label: "Paiements", icon: "💳" },
+  { href: "/stocks", label: "Stocks", icon: "📦" },
+  { href: "/rapports", label: "Rapports financiers", icon: "📊" },
+  { href: "/equipe", label: "Équipe", icon: "👥" },
+  { href: "/abonnement", label: "Abonnement", icon: "💎" },
+  { href: "/parametres", label: "Paramètres", icon: "⚙️" },
+  { href: "/planning", label: "Planning", icon: "📅" },
+  { href: "/pointage", label: "Pointage", icon: "⏱️" },
 ];
 
 export default function AppShell({
@@ -51,70 +59,80 @@ export default function AppShell({
 }) {
   const pathname = usePathname();
   const [espace, setEspace] = useState<EspaceTravail | null>(null);
-  const [chargementEspace,setChargementEspace] = useState(true);
+  const [chargementEspace, setChargementEspace] = useState(true);
   const [erreurEspace, setErreurEspace] = useState("");
+  const [essai, setEssai] = useState<{ joursRestants: number} | null> (null);
 
-  useEffect(()=> {
+
+  useEffect(() => {
     let actif = true;
-    
-    async function chargerEspace(){
-      try{
-        const response = await fetch("/api/organizations/current",{cache: "no-store"});
+
+    async function chargerEspace() {
+      try {
+        const response = await fetch("/api/organizations/current", {
+          cache: "no-store",
+        });
         const result = await response.json();
 
-        if(!response.ok){
-          throw new Error(
-            result.error || "Impossible de charger ton espace."
-          );
-        
+        if (!response.ok) {
+          throw new Error(result.error || "Impossible de charger ton espace.");
         }
-        if(actif){
-          setEspace(result as EspaceTravail)
+
+        if (actif) {
+          setEspace(result as EspaceTravail);
           setErreurEspace("");
         }
-      }catch(error){
-        if(actif){
+      } catch (error) {
+        if (actif) {
           setErreurEspace(
-            error instanceof Error
-            ? error.message : "Erreur de chargement."
+            error instanceof Error ? error.message : "Erreur de chargement."
           );
         }
-      }finally{
-        if(actif){
+      } finally {
+        if (actif) {
           setChargementEspace(false);
         }
       }
     }
-    chargerEspace();
-    return()=>{
+
+    void chargerEspace();
+
+    return () => {
       actif = false;
     };
-  },[]);
+  }, []);
+  async function chargerEssai(){
+    try{
+      const res = await fetch("/api/abonnement", { cache: "no-store"});
+      if (!res.ok) return;
+      const data = await res.json() as {
+        essaiExpire: boolean;
+        joursEssaiRestants: number;
+        plan: string;
+      };
+      if (!data.essaiExpire && data.plan === "gratuit" && data.joursEssaiRestants <=7){
+        setEssai({ joursRestants: data.joursEssaiRestants})
+      }
+    } catch{
+
+    }
+  }
+  void chargerEssai();
+
   const nomEntreprise = espace?.organization.name ?? "";
   const nomUtilisateur =
-    espace?.member.fullName ||
-    espace?.member.email ||
-    "Utilisateur";
+    espace?.member.fullName || espace?.member.email || "Utilisateur";
   const roleUtilisateur = espace
-    ? ROLES[espace.member.role] ?? espace.member.role
-    :"";
-  const avatarEntreprise = nomEntreprise
-    ? initiales(nomEntreprise)
-    : "CF";
+    ? (ROLES[espace.member.role] ?? espace.member.role)
+    : "";
+  const avatarEntreprise = nomEntreprise ? initiales(nomEntreprise) : "CF";
   const avatarUtilisateur = initiales(nomUtilisateur);
-  
-
-  // Initialise l'année après le montage pour éviter les erreurs de pré-rendu.
-  //const [annee, setAnnee] = useState<number | null>(null);
- 
-
 
   const pageActuelle =
     navigation.find((item) =>
       item.href === "/"
         ? pathname === "/"
-        : pathname === item.href ||
-          pathname.startsWith(`${item.href}/`)
+        : pathname === item.href || pathname.startsWith(`${item.href}/`)
     )?.label ?? "Espace de gestion";
 
   return (
@@ -133,39 +151,35 @@ export default function AppShell({
 
         <p className="workspace-label">ESPACE DE TRAVAIL</p>
 
-        <div 
+        <div
           className="workspace"
-          title={erreurEspace ||nomEntreprise}>
-          <div className="workspace-avatar">{chargementEspace ?"..." : avatarEntreprise}</div>
+          title={erreurEspace || nomEntreprise}
+        >
+          <div className="workspace-avatar">
+            {chargementEspace ? "…" : avatarEntreprise}
+          </div>
           <div className="min-w-0">
             <strong className="block truncate">
               {chargementEspace
-                ? "Chargement..."
-                :nomEntreprise || "Espace indisponible"
-              }
+                ? "Chargement…"
+                : nomEntreprise || "Espace indisponible"}
             </strong>
             <small className="block truncate">
-              {espace?.organization.sector ||"Espace professionnel"}
-
+              {espace?.organization.sector || "Espace professionnel"}
             </small>
           </div>
-
           <span className="chevron" aria-hidden="true">
-            ▾
+            ›
           </span>
         </div>
+
         {erreurEspace && (
-          <p 
-          className="mx-2 mt-2 text-xs text-red-700"
-          role="status">
+          <p className="mx-2 mt-2 text-xs text-red-700" role="status">
             {erreurEspace}
           </p>
         )}
 
-        <nav
-          className="navigation"
-          aria-label="Navigation principale"
-        >
+        <nav className="navigation" aria-label="Navigation principale">
           {navigation.map((item) => {
             const actif =
               item.href === "/"
@@ -182,12 +196,8 @@ export default function AppShell({
               >
                 <span aria-hidden="true">{item.icon}</span>
                 <span>{item.label}</span>
-
                 {actif && (
-                  <span
-                    className="nav-indicator"
-                    aria-hidden="true"
-                  />
+                  <span className="nav-indicator" aria-hidden="true" />
                 )}
               </Link>
             );
@@ -197,42 +207,30 @@ export default function AppShell({
         <div className="sidebar-bottom">
           <div className="help-card">
             <div className="help-icon" aria-hidden="true">
-              ✦
+              💡
             </div>
-
             <strong>Bienvenue sur ChantierFlow</strong>
-
             <p>
               Gérez vos clients, vos devis, vos factures et vos
               encaissements depuis un seul espace.
             </p>
-
-            <span className="version-badge">
-              ● Version locale · MVP
-            </span>
+            <span className="version-badge">✦ Version bêta</span>
           </div>
 
           <div className="profile">
-            <div className="profile-avatar">CF</div>
-
-            <div className="profile-info">
-              <div className="profile-avatar">
-                {avatarUtilisateur}
-              </div>
-              <div className="profile-info min-w-0">
+            <div className="profile-info min-w-0">
+              <div className="profile-avatar">{avatarUtilisateur}</div>
+              <div className="min-w-0">
                 <strong className="block truncate">
-                  {chargementEspace
-                    ? "Chargement..."
-                    : nomUtilisateur
-                  }
+                  {chargementEspace ? "Chargement…" : nomUtilisateur}
                 </strong>
                 <small className="block truncate">
                   {roleUtilisateur || "Compte connecté"}
                 </small>
               </div>
-                          <span className="profile-menu" aria-hidden="true">
-              ⋯
-            </span>
+              <span className="profile-menu" aria-hidden="true">
+                ⋯
+              </span>
             </div>
           </div>
         </div>
@@ -243,7 +241,7 @@ export default function AppShell({
           <div className="topbar-left">
             <p className="breadcrumb">
               ChantierFlow
-              <span aria-hidden="true">/</span>
+              <span aria-hidden="true"> / </span>
               <strong>{pageActuelle}</strong>
             </p>
           </div>
@@ -252,26 +250,38 @@ export default function AppShell({
             <div className="demo-pill">
               <span aria-hidden="true" />
               {chargementEspace
-                ?"Connexion..."
-              :espace
-                ? "Espace professionnel"
-                : "Espace indisponible"}
+                ? "Connexion…"
+                : espace
+                  ? "Espace professionnel"
+                  : "Espace indisponible"}
             </div>
 
             <div
               className="top-avatar"
-              title="Compte administrateur"
-              aria-label="Compte administrateur"
+              title={nomUtilisateur}
+              aria-label={nomUtilisateur}
             >
-              CF
+              {avatarUtilisateur}
             </div>
           </div>
         </header>
-
+        {essai !== null && (
+            <div className="flex items-center justify-between gap-4 bg-[#173D3A] px-6 py-3 text-sm text-white">
+              <span>
+                🎁 Essai gratuit — {essai.joursRestants} jour{essai.joursRestants > 1 ? "s" : ""} restant{essai.joursRestants > 1 ? "s" : ""}.
+                Passez à Pro pour conserver tous vos accès.
+              </span>
+              <a
+                href="/abonnement"
+                className="shrink-0 rounded-lg bg-white px-4 py-1.5 text-xs font-semibold text-[#173D3A] hover:bg-[#EBF0E8]"
+              >
+                Voir les plans →
+              </a>
+            </div>
+          )}  
         <main className="page-content">{children}</main>
 
         <footer className="page-footer">
-          
           <span>Gestion de chantier simplifiée</span>
         </footer>
       </div>

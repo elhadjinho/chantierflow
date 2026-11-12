@@ -1,12 +1,22 @@
 
 "use client";
 
-import {
+import React, {
   useEffect,
   useState,
   type FormEvent,
   type ReactNode,
 } from "react";
+
+import {
+  Building2,
+  Settings2,
+  Landmark,
+  FileText,
+  HardHat,
+  Check,
+} from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 
 async function appelApi<T>(url: string, init?: RequestInit): Promise<T> {
   const reponse = await fetch(url, {
@@ -47,8 +57,18 @@ type ParametresEntreprise = {
   delaiPaiement: string;
   conditionsPaiement: string;
   mentionsLegales: string;
+  // BTP
+  assuranceNom: string;
+  assuranceNumero: string;
+  assuranceAssureur: string;
+  formeJuridique: string;
+  capitalSocial: string;
+  rcsVille: string;
+  rcsNumero: string;
+  tauxPenalites: string;
+  indemnitéRecouvrement: string;
+  mentionAutoliquidation: string;
 };
-
 const PARAMETRES_PAR_DEFAUT: ParametresEntreprise = {
   nom: "",
   responsable: "",
@@ -70,10 +90,23 @@ const PARAMETRES_PAR_DEFAUT: ParametresEntreprise = {
   delaiPaiement: "30",
   conditionsPaiement: "Paiement par virement bancaire.",
   mentionsLegales: "",
+  assuranceNom: "",
+  assuranceNumero: "",
+  assuranceAssureur: "",
+  formeJuridique: "",
+  capitalSocial: "",
+  rcsVille: "",
+  rcsNumero: "",
+  tauxPenalites: "3 fois le taux légal",
+  indemnitéRecouvrement: "40",
+  mentionAutoliquidation:
+    "TVA non applicable — autoliquidation par le preneur conformément à l'article 283-2 nonies du CGI.",
 };
 
+
+
 const COULEURS = [
-  { nom: "Vert forêt", valeur: "#173D3A" },
+  { nom: "Vert fonçé", valeur: "#173D3A" },
   { nom: "Vert sauge", valeur: "#64866D" },
   { nom: "Bleu professionnel", valeur: "#315A81" },
   { nom: "Terracotta", valeur: "#C77B51" },
@@ -90,9 +123,9 @@ const DEVISES = [
   { valeur: "MAD", label: "Dirham marocain (DH)" },
   { valeur: "DZD", label: "Dinar algérien (DA)" },
 ];
-
-type Section = "entreprise" | "commercial" | "bancaire" | "documents";
-
+const inputClass =
+  "w-full rounded-xl border border-[#E5E5DF] bg-white px-4 py-3 text-sm outline-none focus:border-[#64866D]";
+type Section = "entreprise" | "commercial" | "bancaire" | "documents" | "btp";
 function Champ({
   label,
   value,
@@ -101,35 +134,43 @@ function Champ({
   type = "text",
   required = false,
   help,
+  children,
+  className = "",
 }: {
   label: string;
-  value: string;
-  onChange: (value: string) => void;
+  value?: string;
+  onChange?: (value: string) => void;
   placeholder?: string;
   type?: string;
   required?: boolean;
   help?: string;
+  children?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <label className="block">
-      <span className="mb-2 block text-sm font-medium text-[#37413D]">
+    <div className={className}>
+      <label className="mb-2 block text-sm font-medium text-[#37413D]">
         {label}
-        {required && <span className="ml-1 text-[#C77B51]">*</span>}
-      </span>
+        {required && <span className="text-red-500"> *</span>}
+      </label>
 
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        required={required}
-        className="w-full rounded-xl border border-[#E5E5DF] bg-white px-4 py-3 text-sm text-[#26332F] outline-none transition placeholder:text-[#A0A49F] focus:border-[#64866D] focus:ring-2 focus:ring-[#64866D]/10"
-      />
+      {children ?? (
+        <input
+          type={type}
+          value={value ?? ""}
+          onChange={(e) => onChange?.(e.target.value)}
+          placeholder={placeholder}
+          required={required}
+          className={inputClass}
+        />
+      )}
 
       {help && (
-        <span className="mt-1.5 block text-xs text-[#858A84]">{help}</span>
+        <p className="mt-1 text-xs text-[#858A84]">
+          {help}
+        </p>
       )}
-    </label>
+    </div>
   );
 }
 
@@ -164,7 +205,7 @@ export default function ParametresPage() {
   const [erreur, setErreur] = useState("");
   const [enregistrement, setEnregistrement] = useState(false);
 
-  // Chargement des paramètres depuis l'API (Supabase).
+  // Chargement des paramÃ¨tres depuis l'API (Supabase).
   useEffect(() => {
     let actif = true;
 
@@ -233,7 +274,7 @@ export default function ParametresPage() {
       setErreur(
         error instanceof Error
           ? error.message
-          : "La sauvegarde a échoué."
+          : "La sauvegarde a échouée."
       );
       setMessage("");
     } finally {
@@ -251,7 +292,7 @@ export default function ParametresPage() {
     try {
       await appelApi("/api/parametres", { method: "DELETE" });
       setForm(PARAMETRES_PAR_DEFAUT);
-      setMessage("Les paramètres ont été réinitialisés.");
+      setMessage("Les paramètres ont été réinitialisÃ©s.");
       setErreur("");
     } catch (error) {
       console.error("Erreur lors de la réinitialisation :", error);
@@ -267,31 +308,37 @@ export default function ParametresPage() {
     id: Section;
     titre: string;
     description: string;
-    icone: string;
+    icone: React.ElementType;
   }[] = [
     {
       id: "entreprise",
       titre: "Entreprise",
       description: "Identité et coordonnées",
-      icone: "▣",
+      icone: Building2,
     },
     {
       id: "commercial",
       titre: "Préférences",
       description: "Devise et apparence",
-      icone: "◉",
+      icone: Settings2,
     },
     {
       id: "bancaire",
       titre: "Coordonnées bancaires",
-      description: "Informations de règlement",
-      icone: "▤",
+      description: "Informations de réglement",
+      icone: Landmark,
     },
     {
       id: "documents",
       titre: "Documents",
       description: "Conditions et mentions",
-      icone: "▧",
+      icone: FileText,
+    },
+    {
+      id: "btp",
+      titre: "BTP & Légal",
+      description: "Assurance, RCS, mentions",
+      icone: HardHat,
     },
   ];
 
@@ -309,7 +356,7 @@ export default function ParametresPage() {
   return (
     <main className="min-h-screen bg-[#F7F5EF] px-4 py-6 sm:px-8 sm:py-8">
       <div className="mx-auto max-w-6xl">
-        {/* En-tête */}
+        {/* En-tÃªte */}
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <div className="mb-2 text-sm font-medium text-[#64866D]">
@@ -334,7 +381,7 @@ export default function ParametresPage() {
           </button>
         </div>
 
-        {/* Aperçu de l'entreprise */}
+        {/* AperÃ§u de l'entreprise */}
         <div
           className="mb-7 overflow-hidden rounded-2xl p-6 text-white sm:p-8"
           style={{ backgroundColor: form.couleur }}
@@ -374,7 +421,10 @@ export default function ParametresPage() {
             role="status"
             className="mb-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800"
           >
-            ✓ {message}
+          <span className="inline-flex items-center gap-2">
+            <CheckCircle2 size={18} />
+            {message}
+          </span>
           </div>
         )}
 
@@ -397,6 +447,7 @@ export default function ParametresPage() {
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
               {navigation.map((item) => {
                 const actif = sectionActive === item.id;
+                const Icon = item.icone;
 
                 return (
                   <button
@@ -416,7 +467,7 @@ export default function ParametresPage() {
                           : "bg-[#F3F2EC] text-[#737A73]"
                       }`}
                     >
-                      {item.icone}
+                      <item.icone size={20} strokeWidth={1.8} />
                     </span>
 
                     <span>
@@ -438,7 +489,7 @@ export default function ParametresPage() {
             {sectionActive === "entreprise" && (
               <Zone
                 titre="Identité de l'entreprise"
-                description="Ces informations serviront à identifier votre entreprise dans ChantierFlow."
+                description="Ces informations serviront Ã  identifier votre entreprise dans ChantierFlow."
               >
                 <div className="grid gap-5 sm:grid-cols-2">
                   <Champ
@@ -602,7 +653,11 @@ export default function ParametresPage() {
                             </span>
 
                             {actif && (
-                              <span className="ml-auto text-[#173D3A]">✓</span>
+                             <Check
+                                size={18}
+                                strokeWidth={2.5}
+                                className="ml-auto text-[#173D3A]"
+                              />
                             )}
                           </button>
                         );
@@ -656,7 +711,7 @@ export default function ParametresPage() {
                     value={form.iban}
                     onChange={(v) => modifier("iban", v.toUpperCase())}
                     placeholder="FR76 XXXX XXXX XXXX XXXX XXXX XXX"
-                    help="Vérifiez les coordonnées avant de les utiliser pour des règlements."
+                    help="Vérifiez les coordonnées avant de les utiliser pour des réglements."
                   />
 
                   <Champ
@@ -715,7 +770,7 @@ export default function ParametresPage() {
                       onChange={(e) =>
                         modifier("conditionsPaiement", e.target.value)
                       }
-                      placeholder="Décrivez les conditions de règlement..."
+                      placeholder="Décrivez les conditions de réglement..."
                       className="w-full resize-y rounded-xl border border-[#E5E5DF] bg-white px-4 py-3 text-sm outline-none focus:border-[#64866D]"
                     />
                   </div>
@@ -738,12 +793,150 @@ export default function ParametresPage() {
                     <p className="mt-2 text-xs leading-5 text-[#858A84]">
                       Les mentions requises dépendent notamment de votre pays,
                       de votre statut et du type de document. Vérifiez-les avant
-                      d&apos;émettre des documents commerciaux.
+                      d'émettre des documents commerciaux.
                     </p>
                   </div>
                 </div>
               </Zone>
             )}
+            {sectionActive === "btp" && (
+                <Zone
+                  titre="BTP & Mentions légales"
+                  description="Ces informations apparaissent sur vos devis et factures conformément à la réglementation."
+                >
+                  <div className="space-y-6">
+                    {/* Assurance décennale */}
+                    <div>
+                      <p className="mb-3 text-sm font-semibold text-[#37413D]">
+                        Assurance décennale
+                      </p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <Champ label="Nom du contrat / Police">
+                          <input
+                            type="text"
+                            value={form.assuranceNom}
+                            onChange={(e) => modifier("assuranceNom", e.target.value)}
+                            placeholder="ex. RC Pro Décennale 2024"
+                            className={inputClass}
+                          />
+                        </Champ>
+                        <Champ label="Numéro de police">
+                          <input
+                            type="text"
+                            value={form.assuranceNumero}
+                            onChange={(e) => modifier("assuranceNumero", e.target.value)}
+                            placeholder="ex. 123456789"
+                            className={inputClass}
+                          />
+                        </Champ>
+                        <Champ label="Assureur" className="sm:col-span-2">
+                          <input
+                            type="text"
+                            value={form.assuranceAssureur}
+                            onChange={(e) => modifier("assuranceAssureur", e.target.value)}
+                            placeholder="ex. Allianz, AXA..."
+                            className={inputClass}
+                          />
+                        </Champ>
+                      </div>
+                    </div>
+
+                    {/* Identité juridique */}
+                    <div>
+                      <p className="mb-3 text-sm font-semibold text-[#37413D]">
+                        Identité juridique
+                      </p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <Champ label="Forme juridique">
+                          <input
+                            type="text"
+                            value={form.formeJuridique}
+                            onChange={(e) => modifier("formeJuridique", e.target.value)}
+                            placeholder="ex. SAS, SARL, Auto-entrepreneur..."
+                            className={inputClass}
+                          />
+                        </Champ>
+                        <Champ label="Capital social">
+                          <input
+                            type="text"
+                            value={form.capitalSocial}
+                            onChange={(e) => modifier("capitalSocial", e.target.value)}
+                            placeholder="ex. 10 000 €"
+                            className={inputClass}
+                          />
+                        </Champ>
+                        <Champ label="Ville d'immatriculation RCS">
+                          <input
+                            type="text"
+                            value={form.rcsVille}
+                            onChange={(e) => modifier("rcsVille", e.target.value)}
+                            placeholder="ex. Paris"
+                            className={inputClass}
+                          />
+                        </Champ>
+                        <Champ label="Numéro RCS">
+                          <input
+                            type="text"
+                            value={form.rcsNumero}
+                            onChange={(e) => modifier("rcsNumero", e.target.value)}
+                            placeholder="ex. 123 456 789"
+                            className={inputClass}
+                          />
+                        </Champ>
+                      </div>
+                    </div>
+
+                    {/* Pénalités et recouvrement */}
+                    <div>
+                      <p className="mb-3 text-sm font-semibold text-[#37413D]">
+                        Pénalités et recouvrement
+                      </p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <Champ label="Taux de pénalités de retard">
+                          <input
+                            type="text"
+                            value={form.tauxPenalites}
+                            onChange={(e) => modifier("tauxPenalites", e.target.value)}
+                            placeholder="ex. 3 fois le taux légal"
+                            className={inputClass}
+                          />
+                        </Champ>
+                        <Champ label="Indemnité forfaitaire de recouvrement (€)">
+                          <input
+                            type="text"
+                            value={form.indemnitéRecouvrement}
+                            onChange={(e) => modifier("indemnitéRecouvrement", e.target.value)}
+                            placeholder="40"
+                            className={inputClass}
+                          />
+                        </Champ>
+                      </div>
+                      <p className="mt-2 text-xs text-[#858A84]">
+                        Obligatoires sur les factures B2B (art. L441-10 du Code de commerce).
+                        Les valeurs par défaut correspondent au minimum légal.
+                      </p>
+                    </div>
+
+                    {/* Autoliquidation TVA */}
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold text-[#37413D]">
+                        Mention autoliquidation TVA (sous-traitance)
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={form.mentionAutoliquidation}
+                        onChange={(e) => modifier("mentionAutoliquidation", e.target.value)}
+                        className="w-full resize-y rounded-xl border border-[#E5E5DF] bg-white px-4 py-3 text-sm outline-none focus:border-[#64866D]"
+                      />
+                      <p className="mt-2 text-xs text-[#858A84]">
+                        Apparaît sur les lignes à taux 0 % (autoliquidation). Modifiez si
+                        votre situation fiscale est différente.
+                      </p>
+                    </div>
+                  </div>
+                </Zone>
+            )}
+            
 
             {/* Actions */}
             <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E8E7DF] bg-white p-4 sm:flex-row sm:items-center sm:px-6">
@@ -762,7 +955,7 @@ export default function ParametresPage() {
         </div>
 
         <p className="mt-8 text-center text-xs text-[#A0A49F]">
-          ChantierFlow · Configuration de votre espace professionnel
+          ChantierFlow Â· Configuration de votre espace professionnel
         </p>
       </div>
     </main>
