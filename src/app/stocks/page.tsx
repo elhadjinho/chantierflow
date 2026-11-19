@@ -114,7 +114,7 @@ const inputClass =
   "w-full rounded-xl border border-[#deded5] bg-white px-3 py-2.5 text-sm text-[#243b37] outline-none transition focus:border-[#507c70] focus:ring-2 focus:ring-[#507c70]/10";
 
 const boutonPrincipal =
-  "rounded-xl bg-[#173D3A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#28544d] disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-xl bg-[#0F172A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#28544d] disabled:cursor-not-allowed disabled:opacity-50";
 
 const boutonSecondaire =
   "rounded-xl border border-[#deded5] bg-white px-4 py-2.5 text-sm font-medium text-[#344b45] transition hover:bg-[#f4f4ee]";
@@ -561,7 +561,7 @@ export default function StocksPage() {
     const lien = document.createElement("a");
 
     lien.href = url;
-    lien.download = "chantierflow-stock.csv";
+    lien.download = "enit-stock.csv";
     lien.click();
 
     URL.revokeObjectURL(url);
@@ -569,7 +569,7 @@ export default function StocksPage() {
 
   if (!charge) {
     return (
-      <main className="min-h-screen bg-[#F7F5EF] p-8 text-[#173D3A]">
+      <main className="min-h-screen bg-[#F7F5EF] p-8 text-[#0F172A]">
         Chargement du stock...
       </main>
     );
@@ -592,7 +592,7 @@ export default function StocksPage() {
             <p className="mb-1 text-sm font-semibold uppercase tracking-[0.15em] text-[#789087]">
               Gestion des ressources
             </p>
-            <h1 className="text-3xl font-bold tracking-tight text-[#173D3A]">
+            <h1 className="text-3xl font-bold tracking-tight text-[#0F172A]">
               Stocks & matériaux
             </h1>
             <p className="mt-2 text-sm text-[#718078]">
@@ -619,7 +619,7 @@ export default function StocksPage() {
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div className={carte}>
             <p className="text-sm text-[#718078]">Références en catalogue</p>
-            <p className="mt-3 text-3xl font-bold text-[#173D3A]">
+            <p className="mt-3 text-3xl font-bold text-[#0F172A]">
               {statistiques.references}
             </p>
             <p className="mt-2 text-xs text-[#8a958e]">
@@ -629,7 +629,7 @@ export default function StocksPage() {
 
           <div className={carte}>
             <p className="text-sm text-[#718078]">Valeur du stock</p>
-            <p className="mt-3 text-2xl font-bold text-[#173D3A]">
+            <p className="mt-3 text-2xl font-bold text-[#0F172A]">
               {euros(statistiques.valeurStock)}
             </p>
             <p className="mt-2 text-xs text-[#8a958e]">
@@ -682,7 +682,7 @@ export default function StocksPage() {
                 onClick={() => setOnglet("stock")}
                 className={`rounded-xl px-4 py-2 text-sm font-semibold ${
                   onglet === "stock"
-                    ? "bg-[#173D3A] text-white"
+                    ? "bg-[#0F172A] text-white"
                     : "bg-[#f3f3ed] text-[#5d7067]"
                 }`}
               >
@@ -692,7 +692,7 @@ export default function StocksPage() {
                 onClick={() => setOnglet("mouvements")}
                 className={`rounded-xl px-4 py-2 text-sm font-semibold ${
                   onglet === "mouvements"
-                    ? "bg-[#173D3A] text-white"
+                    ? "bg-[#0F172A] text-white"
                     : "bg-[#f3f3ed] text-[#5d7067]"
                 }`}
               >
@@ -837,7 +837,7 @@ export default function StocksPage() {
                               <button
                                 title="Modifier"
                                 onClick={() => ouvrirModification(materiau)}
-                                className="rounded-lg px-2.5 py-1.5 text-[#47675b] hover:bg-[#edf2eb]"
+                                className="rounded-lg px-2.5 py-1.5 text-[#47675b] hover:bg-[#F1F5F9]"
                               >
                                 ?
                               </button>
@@ -938,7 +938,7 @@ export default function StocksPage() {
           <div className="my-8 w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-xl font-bold text-[#173D3A]">
+                <h2 className="text-xl font-bold text-[#0F172A]">
                   {materiauModifie ? "Modifier le matériau" : "Nouveau matériau"}
                 </h2>
                 <p className="mt-1 text-sm text-[#819087]">
@@ -1100,7 +1100,7 @@ export default function StocksPage() {
           <div className="my-8 w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl">
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-xl font-bold text-[#173D3A]">
+                <h2 className="text-xl font-bold text-[#0F172A]">
                   Enregistrer un mouvement
                 </h2>
                 <p className="mt-1 text-sm text-[#819087]">
@@ -1123,7 +1123,7 @@ export default function StocksPage() {
                   onClick={() => setTypeMouvement(type)}
                   className={`rounded-xl border px-3 py-3 text-sm font-semibold ${
                     typeMouvement === type
-                      ? "border-[#173D3A] bg-[#173D3A] text-white"
+                      ? "border-[#0F172A] bg-[#0F172A] text-white"
                       : "border-[#e2e3db] text-[#53675c] hover:bg-[#f5f5ef]"
                   }`}
                 >

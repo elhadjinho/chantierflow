@@ -1,5 +1,5 @@
 // Utilitaire pour logger une action depuis n'importe quelle route API
-// Appel non bloquant : les erreurs de log ne font pas échouer la requête principale.
+// Appel non bloquant : les erreurs de log ne font pas ï¿½chouer la requï¿½te principale.
  
 import type { createClient } from "../supabase/server";
  
@@ -10,7 +10,7 @@ interface LogOptions {
   organizationId: string;
   userId: string;
   userName?: string;
-  action: string;             // ex: "devis.créé", "facture.envoyée", "client.supprimé"
+  action: string;             // ex: "devis.crï¿½ï¿½", "facture.envoyï¿½e", "client.supprimï¿½"
   entityType?: string;        // ex: "devis"
   entityId?: string;
   entityLabel?: string;       // ex: "DEV-0042"
@@ -40,18 +40,18 @@ export async function logActivite({
       meta: meta ?? {},
     });
   } catch {
-    // Log silencieux ? ne pas faire échouer la requête principale
+    // Log silencieux ? ne pas faire ï¿½chouer la requï¿½te principale
   }
 }
  
 // ?? Usage dans une route ??????????????????????????????????????????????????????
-// Exemple dans /api/devis/route.ts après création :
+// Exemple dans /api/devis/route.ts aprï¿½s crï¿½ation :
 //
 // await logActivite({
 //   supabase: ctx.supabase,
 //   organizationId: ctx.organizationId,
 //   userId: ctx.user.id,
-//   action: "devis.créé",
+//   action: "devis.crï¿½ï¿½",
 //   entityType: "devis",
 //   entityId: data.id,
 //   entityLabel: data.numero,

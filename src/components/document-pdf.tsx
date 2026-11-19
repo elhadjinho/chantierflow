@@ -71,7 +71,7 @@ const PARAMETRES_DEFAUT: ParametresEntreprise = {
   numeroTVA: "",
   devise: "EUR",
   formatDate: "DD/MM/YYYY",
-  couleur: "#173D3A",
+  couleur: "#0F172A",
   banque: "",
   iban: "",
   bic: "",
@@ -126,7 +126,7 @@ function formaterMontant(montant: number, devise: string): string {
   }
 }
 
-// Les paramÃ¨tres de l'entreprise viennent de Supabase (via l'API).
+// Les paramètres de l'entreprise viennent de Supabase (via l'API).
 async function lireParametres(): Promise<ParametresEntreprise> {
   try {
     const reponse = await fetch("/api/parametres", { cache: "no-store" });
@@ -139,7 +139,7 @@ async function lireParametres(): Promise<ParametresEntreprise> {
       return { ...PARAMETRES_DEFAUT, ...(parametres ?? {}) };
     }
   } catch {
-    // Utiliser les paramÃ¨tres par dÃ©faut si la lecture Ã©choue.
+    // Utiliser les paramètres par défaut si la lecture échoue.
   }
 
   return PARAMETRES_DEFAUT;
@@ -160,7 +160,7 @@ export default function DocumentPDF({
   async function genererPDF() {
     setGeneration(true);
 
-    // La fenÃªtre doit Ãªtre ouverte pendant le clic, avant tout chargement
+    // La fenêtre doit être ouverte pendant le clic, avant tout chargement
     // asynchrone, sinon le navigateur la bloque.
     const fenetre = window.open("", "_blank");
 
@@ -176,7 +176,7 @@ export default function DocumentPDF({
 
       const couleur = /^#[0-9a-fA-F]{6}$/.test(entreprise.couleur)
         ? entreprise.couleur
-        : "#173D3A";
+        : "#0F172A";
       type GroupeTVA = { taux: number; base: number; tva: number };
       const groupesTVA = new Map<number, GroupeTVA>();
       const lignesSecurisees = Array.isArray(lignes) ? lignes : [];
@@ -324,7 +324,7 @@ export default function DocumentPDF({
 
               body {
                 margin: 0;
-                color: #26332f;
+                color: #1E293B;
                 font-family: Arial, Helvetica, sans-serif;
                 font-size: 11px;
                 line-height: 1.6;
@@ -354,7 +354,7 @@ export default function DocumentPDF({
               }
 
               .muted {
-                color: #737a73;
+                color: #64748B;
               }
 
               .document-title {
@@ -376,7 +376,7 @@ export default function DocumentPDF({
                 margin-top: 8px;
                 padding: 4px 10px;
                 border-radius: 20px;
-                background: #edf2eb;
+                background: #F1F5F9;
                 color: ${couleur};
                 font-size: 10px;
                 font-weight: 700;
@@ -385,7 +385,7 @@ export default function DocumentPDF({
               .separator {
                 height: 1px;
                 margin: 27px 0;
-                background: #e7e9e3;
+                background: #E2E8F0;
               }
 
               .parties {
@@ -396,7 +396,7 @@ export default function DocumentPDF({
 
               .label {
                 margin-bottom: 9px;
-                color: #7d847d;
+                color: #64748B;
                 font-size: 9px;
                 font-weight: 700;
                 letter-spacing: 1.2px;
@@ -404,14 +404,14 @@ export default function DocumentPDF({
               }
 
               .client-name {
-                color: #173d3a;
+                color: #0F172A;
                 font-size: 15px;
                 font-weight: 700;
               }
 
               .meta {
                 margin-top: 14px;
-                color: #737a73;
+                color: #64748B;
               }
 
               table {
@@ -435,7 +435,7 @@ export default function DocumentPDF({
 
               td {
                 padding: 13px 9px;
-                border-bottom: 1px solid #e8eae4;
+                border-bottom: 1px solid #E2E8F0;
                 vertical-align: top;
                 overflow-wrap: anywhere;
               }
@@ -468,7 +468,7 @@ export default function DocumentPDF({
                 justify-content: space-between;
                 gap: 20px;
                 padding: 9px 0;
-                border-bottom: 1px solid #e8eae4;
+                border-bottom: 1px solid #E2E8F0;
               }
 
               .grand-total {
@@ -496,15 +496,15 @@ export default function DocumentPDF({
               .footer {
                 margin-top: 40px;
                 padding-top: 15px;
-                border-top: 1px solid #e7e9e3;
-                color: #737a73;
+                border-top: 1px solid #E2E8F0;
+                color: #64748B;
                 font-size: 9px;
                 text-align: center;
               }
 
               .empty {
                 padding: 20px;
-                color: #737a73;
+                color: #64748B;
                 text-align: center;
               }
 
@@ -719,7 +719,7 @@ export default function DocumentPDF({
               ${entreprise.email ? ` · ${echapperHTML(entreprise.email)}` : ""}
               ${entreprise.telephone ? ` · ${echapperHTML(entreprise.telephone)}` : ""}
               <br />
-              Document généré avec ChantierFlow
+              Document généré avec Enit
             </footer>
           </body>
         </html>
@@ -731,7 +731,7 @@ export default function DocumentPDF({
       fenetre.focus();
     } catch {
       fenetre?.close();
-      alert("Une erreur est survenue lors de la gÃ©nÃ©ration du document.");
+      alert("Une erreur est survenue lors de la génération du document.");
     } finally {
       setGeneration(false);
     }
@@ -742,7 +742,7 @@ export default function DocumentPDF({
       type="button"
       onClick={genererPDF}
       disabled={generation}
-      className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#D9E2D7] bg-white px-4 py-2.5 text-sm font-semibold text-[#173D3A] transition hover:bg-[#EEF3EC] disabled:cursor-not-allowed disabled:opacity-50"
+      className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#D1D5DB] bg-white px-4 py-2.5 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-50"
     >
       <Download size={16} strokeWidth={2} aria-hidden="true" />
       {generation ? "Préparation..." : `Exporter ${type.toUpperCase()} en PDF`}

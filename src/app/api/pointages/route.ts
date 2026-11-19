@@ -1,20 +1,17 @@
-import { NextResponse, type NextRequest} from "next/server";
-
+import { NextResponse, type NextRequest } from "next/server";
 import {
-    getAuthContext,
-    isResponse,
-    isUuid,
-    jsonError,
-    readJsonObject,
-}from "../../../lib/api/context";
-import { json } from "stream/consumers";
-
+  getAuthContext,
+  isResponse,
+  isUuid,
+  jsonError,
+  readJsonObject,
+} from "../../../lib/api/context";
+ 
 const POINTAGE_SELECT = `
   id,
   chantier_id,
   chantier:chantiers(nom),
   user_id,
-  user:organization_members!inner(full_name),
   date,
   heures,
   taux_horaire,
@@ -23,23 +20,36 @@ const POINTAGE_SELECT = `
 `;
  
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function toPointage(r: any) {
+function toPointage(r: any, membresMap: Map<string, string>) {
   return {
-    id:           r.id as string,
-    chantierId:   r.chantier_id as string,
-    chantierNom:  (r.chantier?.nom ?? "") as string,
-    userId:       r.user_id as string,
-    userNom:      (r.user?.full_name ?? r.user_id) as string,
-    date:         r.date as string,
-    heures:       Number(r.heures),
-    tauxHoraire:  Number(r.taux_horaire ?? 0),
-    description:  (r.description ?? "") as string,
+    id:          r.id as string,
+    chantierId:  r.chantier_id as string,
+    chantierNom: (r.chantier?.nom ?? "") as string,
+    userId:      r.user_id as string,
+    userNom:     membresMap.get(r.user_id) ?? r.user_id,
+    date:        r.date as string,
+    heures:      Number(r.heures),
+    tauxHoraire: Number(r.taux_horaire ?? 0),
+    description: (r.description ?? "") as string,
   };
 }
  
 export async function GET() {
   const ctx = await getAuthContext();
   if (isResponse(ctx)) return ctx.response;
+ 
+  // RÃ©cupÃ¨re les membres pour mapper user_id â†’ nom
+  const { data: membres } = await ctx.supabase
+    .from("organization_members")
+    .select("user_id, full_name")
+    .eq("organization_id", ctx.organizationId);
+ 
+  const membresMap = new Map<string, string>(
+    (membres ?? []).map((m: { user_id: string; full_name: string | null }) => [
+      m.user_id,
+      m.full_name ?? m.user_id,
+    ])
+  );
  
   const { data, error } = await ctx.supabase
     .from("pointages")
@@ -54,23 +64,22 @@ export async function GET() {
   }
  
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return NextResponse.json({ pointages: (data ?? []).map((r: any) => toPointage(r)) });
+  return NextResponse.json({ pointages: (data ?? []).map((r: any) => toPointage(r, membresMap)) });
 }
  
 export async function POST(request: NextRequest) {
   const body = await readJsonObject(request);
-  if (!body) return jsonError("Données invalides.", 400);
+  if (!body) return jsonError("DonnÃ©es invalides.", 400);
  
   const ctx = await getAuthContext();
   if (isResponse(ctx)) return ctx.response;
  
-  // Validation
   if (!isUuid(body.chantierId as string))
     return jsonError("Chantier invalide.", 400);
  
   const heures = Number(body.heures);
   if (!Number.isFinite(heures) || heures <= 0 || heures > 24)
-    return jsonError("Les heures doivent être entre 0 et 24.", 400);
+    return jsonError("Les heures doivent Ãªtre entre 0 et 24.", 400);
  
   const tauxHoraire = Number(body.tauxHoraire ?? 0);
   if (!Number.isFinite(tauxHoraire) || tauxHoraire < 0)
@@ -79,14 +88,12 @@ export async function POST(request: NextRequest) {
   if (typeof body.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.date))
     return jsonError("Date invalide.", 400);
  
-  // Un collaborateur ne peut pointer que pour lui-même
   const userId = body.userId as string | undefined;
   const peutGererEquipe = ["owner", "admin", "manager"].includes(ctx.role);
   const targetUserId = peutGererEquipe && userId && isUuid(userId)
     ? userId
     : ctx.user.id;
  
-  // Vérifie que le chantier appartient à l'organisation
   const { data: chantier } = await ctx.supabase
     .from("chantiers")
     .select("id, nom")
@@ -113,10 +120,20 @@ export async function POST(request: NextRequest) {
     .single();
  
   if (error) {
-    console.error("Erreur création pointage :", error.code, error.message);
+    console.error("Erreur crÃ©ation pointage :", error.code, error.message);
     return jsonError("Impossible d'enregistrer ce pointage.", 500);
   }
  
+  // RÃ©cupÃ¨re le nom du membre pour la rÃ©ponse
+  const { data: membre } = await ctx.supabase
+    .from("organization_members")
+    .select("full_name")
+    .eq("organization_id", ctx.organizationId)
+    .eq("user_id", targetUserId)
+    .maybeSingle();
+ 
+  const membresMap = new Map([[targetUserId, membre?.full_name ?? targetUserId]]);
+ 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return NextResponse.json({ pointage: toPointage(data as any) }, { status: 201 });
+  return NextResponse.json({ pointage: toPointage(data as any, membresMap) }, { status: 201 });
 }

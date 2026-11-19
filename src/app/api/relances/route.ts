@@ -1,4 +1,4 @@
-// Relances automatiques des factures en retard ? à appeler depuis un cron ou manuellement
+// Relances automatiques des factures en retard ? Ã  appeler depuis un cron ou manuellement
  
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthContext, isResponse, jsonError } from "../../../lib/api/context";
@@ -8,14 +8,14 @@ export async function POST(request: NextRequest) {
   const ctx = await getAuthContext();
   if (isResponse(ctx)) return ctx.response;
  
-  // Seul owner/admin peut déclencher des relances
+  // Seul owner/admin peut dÃ©clencher des relances
   if (!["owner", "admin"].includes(ctx.role)) {
-    return jsonError("Accès refusé.", 403);
+    return jsonError("AccÃ¨s refusÃ©.", 403);
   }
  
   const aujd = new Date().toISOString().split("T")[0];
  
-  // Récupère les factures en retard avec les infos client
+  // RÃ©cupÃ¨re les factures en retard avec les infos client
   const { data: factures, error } = await ctx.supabase
     .from("factures")
     .select(`
@@ -24,12 +24,12 @@ export async function POST(request: NextRequest) {
       relance_envoyee_le
     `)
     .eq("organization_id", ctx.organizationId)
-    .eq("statut", "À payer")
+    .eq("statut", "Ã€ payer")
     .lt("date_echeance", aujd);
  
   if (error) return jsonError("Impossible de charger les factures.", 500);
  
-  // Récupère les paramètres de l'organisation (nom, email expéditeur)
+  // RÃ©cupÃ¨re les paramÃ¨tres de l'organisation (nom, email expÃ©diteur)
   const { data: params } = await ctx.supabase
     .from("parametres")
     .select("nom_entreprise, email_contact")
@@ -67,13 +67,13 @@ export async function POST(request: NextRequest) {
           <p>Bonjour ${client.nom},</p>
           <p>Nous vous rappelons que la facture <strong>${facture.numero}</strong>
           d'un montant de <strong>${new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(Number(facture.montant))}</strong>
-          était due le ${new Date(facture.date_echeance as string).toLocaleDateString("fr-FR")}.</p>
-          <p>Merci de bien vouloir procéder au règlement dans les meilleurs délais.</p>
+          Ã©tait due le ${new Date(facture.date_echeance as string).toLocaleDateString("fr-FR")}.</p>
+          <p>Merci de bien vouloir procÃ©der au rÃ¨glement dans les meilleurs dÃ©lais.</p>
           <p>Cordialement,<br>${params?.nom_entreprise ?? "Votre prestataire"}</p>
         `,
       });
  
-      // Met à jour la date de dernière relance
+      // Met Ã  jour la date de derniÃ¨re relance
       await ctx.supabase
         .from("factures")
         .update({ relance_envoyee_le: aujd })
@@ -91,5 +91,5 @@ export async function POST(request: NextRequest) {
   });
 }
  
-// ?? SQL à ajouter sur la table factures ??????????????????????????????????????
+// ?? SQL Ã  ajouter sur la table factures ??????????????????????????????????????
 // ALTER TABLE factures ADD COLUMN IF NOT EXISTS relance_envoyee_le date;

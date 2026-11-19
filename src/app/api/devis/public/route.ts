@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
       ville:          settings?.ville ?? "",
       telephone:      settings?.telephone ?? "",
       email:          settings?.email ?? "",
-      couleur:        (settings?.couleur as string) || "#173D3A",
+      couleur:        (settings?.couleur as string) || "#0F172A",
       identifiantLegal: settings?.identifiant_legal ?? "",
       numeroTVA:      settings?.numero_tva ?? "",
     },

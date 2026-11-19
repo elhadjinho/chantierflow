@@ -294,11 +294,11 @@ export default function ClientsPage() {
   return (
     <main className="min-h-screen bg-[#F7F5EF] p-4 text-[#203330] sm:p-8">
       <div className="mx-auto max-w-6xl space-y-7">
-        <header className="flex flex-col justify-between gap-5 rounded-3xl bg-[#173D3A] p-6 text-white shadow-sm sm:flex-row sm:items-center sm:p-8">
+        <header className="flex flex-col justify-between gap-5 rounded-3xl bg-[#0F172A] p-6 text-white shadow-sm sm:flex-row sm:items-center sm:p-8">
           <div>
-            <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#B8D0B7]">
-              <span className="h-2 w-2 rounded-full bg-[#B8D0B7]" />
-              ChantierFlow · Gestion commerciale
+            <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">
+              <span className="h-2 w-2 rounded-full bg-[#94A3B8]" />
+              Enit · Gestion commerciale
             </div>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
               Fiches clients
@@ -309,7 +309,7 @@ export default function ClientsPage() {
           </div>
 
           <div className="flex items-center gap-4 rounded-2xl border border-white/15 bg-white/10 p-4 sm:min-w-44">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#B8D0B7] text-xl font-bold text-[#173D3A]">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#94A3B8] text-xl font-bold text-[#0F172A]">
               {isLoaded ? clients.length : "…"}
             </div>
             <div>
@@ -343,7 +343,7 @@ export default function ClientsPage() {
         <section className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-2xl border border-[#E4E5DC] bg-white p-5">
             <p className="text-sm text-[#697772]">Total des clients</p>
-            <p className="mt-2 text-3xl font-bold tracking-tight text-[#173D3A]">
+            <p className="mt-2 text-3xl font-bold tracking-tight text-[#0F172A]">
               {isLoaded ? clients.length : "…"}
             </p>
             <p className="mt-2 text-xs text-[#697772]">
@@ -353,7 +353,7 @@ export default function ClientsPage() {
 
           <div className="rounded-2xl border border-[#E4E5DC] bg-white p-5">
             <p className="text-sm text-[#697772]">Entreprises renseignées</p>
-            <p className="mt-2 text-3xl font-bold tracking-tight text-[#173D3A]">
+            <p className="mt-2 text-3xl font-bold tracking-tight text-[#0F172A]">
               {isLoaded
                 ? clients.filter((client) => client.entreprise.trim()).length
                 : "…"}
@@ -365,7 +365,7 @@ export default function ClientsPage() {
 
           <div className="rounded-2xl border border-[#E4E5DC] bg-white p-5">
             <p className="text-sm text-[#697772]">Coordonnées complètes</p>
-            <p className="mt-2 text-3xl font-bold tracking-tight text-[#173D3A]">
+            <p className="mt-2 text-3xl font-bold tracking-tight text-[#0F172A]">
               {isLoaded
                 ? clients.filter(
                     (client) =>
@@ -385,7 +385,7 @@ export default function ClientsPage() {
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#64816B]">
                 {editingId !== null ? "Mise à jour" : "Nouveau contact"}
               </p>
-              <h2 className="mt-1 text-xl font-bold text-[#173D3A]">
+              <h2 className="mt-1 text-xl font-bold text-[#0F172A]">
                 {editingId !== null
                   ? "Modifier la fiche client"
                   : "Ajouter un client"}
@@ -407,7 +407,7 @@ export default function ClientsPage() {
                   value={nom}
                   onChange={(event) => setNom(event.target.value)}
                   placeholder="Ex. Amadou Ndiaye"
-                  className="mt-2 w-full rounded-xl border border-[#DDE2D9] bg-[#FCFCF9] px-4 py-3 font-normal outline-none transition placeholder:text-[#9AA49C] focus:border-[#64816B] focus:bg-white focus:ring-4 focus:ring-[#B8D0B7]/30"
+                  className="mt-2 w-full rounded-xl border border-[#DDE2D9] bg-[#FCFCF9] px-4 py-3 font-normal outline-none transition placeholder:text-[#9AA49C] focus:border-[#64816B] focus:bg-white focus:ring-4 focus:ring-[#94A3B8]/30"
                 />
               </label>
 
@@ -417,7 +417,7 @@ export default function ClientsPage() {
                   value={entreprise}
                   onChange={(event) => setEntreprise(event.target.value)}
                   placeholder="Ex. Ndiaye Bâtiment"
-                  className="mt-2 w-full rounded-xl border border-[#DDE2D9] bg-[#FCFCF9] px-4 py-3 font-normal outline-none transition placeholder:text-[#9AA49C] focus:border-[#64816B] focus:bg-white focus:ring-4 focus:ring-[#B8D0B7]/30"
+                  className="mt-2 w-full rounded-xl border border-[#DDE2D9] bg-[#FCFCF9] px-4 py-3 font-normal outline-none transition placeholder:text-[#9AA49C] focus:border-[#64816B] focus:bg-white focus:ring-4 focus:ring-[#94A3B8]/30"
                 />
               </label>
 
@@ -428,7 +428,7 @@ export default function ClientsPage() {
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="contact@entreprise.fr"
-                  className="mt-2 w-full rounded-xl border border-[#DDE2D9] bg-[#FCFCF9] px-4 py-3 font-normal outline-none transition placeholder:text-[#9AA49C] focus:border-[#64816B] focus:bg-white focus:ring-4 focus:ring-[#B8D0B7]/30"
+                  className="mt-2 w-full rounded-xl border border-[#DDE2D9] bg-[#FCFCF9] px-4 py-3 font-normal outline-none transition placeholder:text-[#9AA49C] focus:border-[#64816B] focus:bg-white focus:ring-4 focus:ring-[#94A3B8]/30"
                 />
               </label>
 
@@ -439,7 +439,7 @@ export default function ClientsPage() {
                   value={telephone}
                   onChange={(event) => setTelephone(event.target.value)}
                   placeholder="06 00 00 00 00"
-                  className="mt-2 w-full rounded-xl border border-[#DDE2D9] bg-[#FCFCF9] px-4 py-3 font-normal outline-none transition placeholder:text-[#9AA49C] focus:border-[#64816B] focus:bg-white focus:ring-4 focus:ring-[#B8D0B7]/30"
+                  className="mt-2 w-full rounded-xl border border-[#DDE2D9] bg-[#FCFCF9] px-4 py-3 font-normal outline-none transition placeholder:text-[#9AA49C] focus:border-[#64816B] focus:bg-white focus:ring-4 focus:ring-[#94A3B8]/30"
                 />
               </label>
 
@@ -455,7 +455,7 @@ export default function ClientsPage() {
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="rounded-xl bg-[#173D3A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#24534C] disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus:ring-4 focus:ring-[#B8D0B7]/50"
+                  className="rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#24534C] disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus:ring-4 focus:ring-[#94A3B8]/50"
                 >
                   {isSaving
                     ? "Enregistrement..."
@@ -471,7 +471,7 @@ export default function ClientsPage() {
         <section className="overflow-hidden rounded-3xl border border-[#E4E5DC] bg-white shadow-sm">
           <div className="flex flex-col justify-between gap-4 border-b border-[#E8E9E2] p-5 sm:flex-row sm:items-center sm:p-6">
             <div>
-              <h2 className="text-xl font-bold text-[#173D3A]">
+              <h2 className="text-xl font-bold text-[#0F172A]">
                 Répertoire clients
               </h2>
               <p className="mt-1 text-sm text-[#697772]">
@@ -491,14 +491,14 @@ export default function ClientsPage() {
                   onChange={(event) => setRecherche(event.target.value)}
                   placeholder="Nom, entreprise, e-mail..."
                   aria-label="Rechercher un client"
-                  className="w-full rounded-xl border border-[#DDE2D9] bg-[#FCFCF9] py-3 pl-9 pr-4 text-sm outline-none transition placeholder:text-[#9AA49C] focus:border-[#64816B] focus:bg-white focus:ring-4 focus:ring-[#B8D0B7]/30 sm:w-64"
+                  className="w-full rounded-xl border border-[#DDE2D9] bg-[#FCFCF9] py-3 pl-9 pr-4 text-sm outline-none transition placeholder:text-[#9AA49C] focus:border-[#64816B] focus:bg-white focus:ring-4 focus:ring-[#94A3B8]/30 sm:w-64"
                 />
               </div>
 
               <button
                 type="button"
                 onClick={ouvrirAjout}
-                className="rounded-xl bg-[#173D3A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#24534C] focus:outline-none focus:ring-4 focus:ring-[#B8D0B7]/50"
+                className="rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#24534C] focus:outline-none focus:ring-4 focus:ring-[#94A3B8]/50"
               >
                 ＋ Ajouter un client
               </button>
@@ -514,7 +514,7 @@ export default function ClientsPage() {
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EAF0E7] text-2xl text-[#42634B]">
                 ♙
               </div>
-              <h3 className="mt-4 font-bold text-[#173D3A]">
+              <h3 className="mt-4 font-bold text-[#0F172A]">
                 {recherche.trim()
                   ? "Aucun résultat pour cette recherche"
                   : "Votre répertoire est encore vide"}
@@ -528,7 +528,7 @@ export default function ClientsPage() {
                 <button
                   type="button"
                   onClick={ouvrirAjout}
-                  className="mt-5 rounded-xl bg-[#173D3A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#24534C]"
+                  className="mt-5 rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#24534C]"
                 >
                   Ajouter mon premier client
                 </button>
@@ -596,7 +596,7 @@ export default function ClientsPage() {
         </section>
 
         <footer className="flex flex-col justify-between gap-2 px-1 text-xs text-[#89938B] sm:flex-row">
-          <span>ChantierFlow · Répertoire clients</span>
+          <span>Enit · Répertoire clients</span>
           <span>Vos données sont enregistrées dans votre espace professionnel.</span>
         </footer>
       </div>

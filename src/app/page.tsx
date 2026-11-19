@@ -2,14 +2,20 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-
+import {
+  LineChart, Line, BarChart, PieChart, Pie, Cell,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+  Bar,
+  
+} from "recharts";
+import { useRouter } from "next/navigation";
 const CLES = {
-  factures: "chantierflow-factures-v1",
-  paiements: "chantierflow-paiements-v1",
-  depenses: "chantierflow-depenses-v1",
-  chantiers: "chantierflow-chantiers-v1",
-  devis: "chantierflow-devis-v1",
-  clients: "chantierflow-clients",
+  factures: "enit-factures-v1",
+  paiements: "enit-paiements-v1",
+  depenses: "enit-depenses-v1",
+  chantiers: "enit-chantiers-v1",
+  devis: "enit-devis-v1",
+  clients: "enit-clients",
 };
 
 type Facture = {
@@ -57,7 +63,7 @@ type Donnees = {
   depenses: Depense[];
   chantiers: Chantier[];
   devis: { id: string; statut: string }[];
-  clients: { id: number }[];
+  clients: { id: string }[];
 };
 
 type MoisRecent = {
@@ -205,7 +211,7 @@ function CarteIndicateur({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-[#78847D]">{titre}</p>
-          <p className="mt-3 text-2xl font-bold tracking-tight text-[#173D3A] sm:text-3xl">
+          <p className="mt-3 text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
             {valeur}
           </p>
         </div>
@@ -234,7 +240,7 @@ function CarteGraphique({
   return (
     <section className="min-w-0 rounded-2xl border border-[#E5E9E1] bg-white p-5 shadow-sm sm:p-6">
       <div className="mb-5">
-        <h2 className="text-base font-bold text-[#173D3A]">{titre}</h2>
+        <h2 className="text-base font-bold text-[#0F172A]">{titre}</h2>
         <p className="mt-1 text-sm text-[#78847D]">{description}</p>
       </div>
       {children}
@@ -261,11 +267,11 @@ function GraphiqueBarres({
     <div>
       <div className="mb-5 flex flex-wrap gap-x-4 gap-y-2 text-xs text-[#78847D]">
         <span className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-sm bg-[#173D3A]" />
+          <span className="h-2.5 w-2.5 rounded-sm bg-[#0F172A]" />
           Facturé
         </span>
         <span className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-sm bg-[#B8D0B7]" />
+          <span className="h-2.5 w-2.5 rounded-sm bg-[#94A3B8]" />
           Encaissé
         </span>
         <span className="flex items-center gap-2">
@@ -282,8 +288,8 @@ function GraphiqueBarres({
           >
             <div className="flex h-full items-end justify-center gap-1 border-b border-[#E5E9E1] pb-0.5">
               {[
-                { valeur: d.factures, couleur: "#173D3A" },
-                { valeur: d.paiements, couleur: "#B8D0B7" },
+                { valeur: d.factures, couleur: "#0F172A" },
+                { valeur: d.paiements, couleur: "#94A3B8" },
                 { valeur: d.depenses, couleur: "#C77B51" },
               ].map((barre, index) => (
                 <div
@@ -308,7 +314,7 @@ function GraphiqueBarres({
       </div>
 
       <p className="mt-4 text-xs text-[#78847D]">
-        Montants par mois, selon les dates enregistrées dans l’application.
+      Montants par mois, selon les dates enregistrées dans l'application.
       </p>
     </div>
   );
@@ -346,7 +352,7 @@ function GraphiqueAvancement({
               <p className="truncate text-sm font-semibold text-[#273A36]">
                 {chantier.nom}
               </p>
-              <span className="shrink-0 text-sm font-bold text-[#173D3A]">
+              <span className="shrink-0 text-sm font-bold text-[#0F172A]">
                 {avancement}%
               </span>
             </div>
@@ -363,7 +369,7 @@ function GraphiqueAvancement({
                 className="h-full rounded-full transition-all"
                 style={{
                   width: `${avancement}%`,
-                  backgroundColor: avancement >= 80 ? "#C77B51" : "#173D3A",
+                  backgroundColor: avancement >= 80 ? "#C77B51" : "#0F172A",
                 }}
               />
             </div>
@@ -385,6 +391,7 @@ export default function DashboardPage() {
   const [donnees, setDonnees] = useState<Donnees>(DONNEES_VIDES);
   const [charge, setCharge] = useState(false);
   const [dateActuelle, setDateActuelle] = useState<Date | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     let actif = true;
@@ -401,16 +408,28 @@ export default function DashboardPage() {
         ]);
 
       if (!actif) return;
+      const estNouveauCompte = 
+        (chantiers?.length ?? 0) === 0 &&
+        (clients?.length ?? 0) === 0 &&
+        (devis?.length ?? 0) === 9;
+      const dejaVuOnboarding = localStorage.getItem("enit-onboarding-vu");
+
+      if (estNouveauCompte && !dejaVuOnboarding) {
+        localStorage.setItem("enit-onboarding-vu", "1");
+        router.push("/demarrage");
+        return;
+      }
 
       // En cas d'échec d'une requête, on garde les données déjà affichées.
-      //setDonnees((precedentes) => ({
-        //factures: factures ?? precedentes.factures,
-        //paiements: paiements ?? precedentes.paiements,
-        //depenses: depenses ?? precedentes.depenses,
-        //chantiers: chantiers ?? precedentes.chantiers,
-        //devis: devis ?? precedentes.devis,
-        //clients: clients ?? precedentes.clients,
-      //}));
+        setDonnees((precedentes) => ({
+        factures:  factures  ?? precedentes.factures,
+        paiements: paiements ?? precedentes.paiements,
+        depenses:  depenses  ?? precedentes.depenses,
+        chantiers: chantiers ?? precedentes.chantiers,
+        devis:     devis     ?? precedentes.devis,
+        clients:   clients   ?? precedentes.clients,
+      }));
+
 
       // La date courante est lue après le montage, jamais pendant le rendu.
       setDateActuelle(new Date());
@@ -422,12 +441,12 @@ export default function DashboardPage() {
     rafraichir();
 
     window.addEventListener("focus", rafraichir);
-    window.addEventListener("chantierflow-data-updated", rafraichir);
+    window.addEventListener("enit-data-updated", rafraichir);
 
     return () => {
       actif = false;
       window.removeEventListener("focus", rafraichir);
-      window.removeEventListener("chantierflow-data-updated", rafraichir);
+      window.removeEventListener("enit-data-updated", rafraichir);
     };
   }, []);
 
@@ -472,6 +491,7 @@ export default function DashboardPage() {
         tauxDepense: budget > 0 ? (depense / budget) * 100 : 0,
       };
     });
+    
 
     // Aucun calcul de date courante si la date n'est pas encore disponible.
     const mois = dateActuelle
@@ -600,6 +620,91 @@ export default function DashboardPage() {
         year: "numeric",
       }).format(dateActuelle)
     : "";
+    // Courbe CA mensuel (12 derniers mois)
+const caMensuel = useMemo(() => {
+  if (!dateActuelle) return [];
+  const mois: { mois: string; ca: number; depenses: number; marge: number }[] = [];
+
+  for (let i = 11; i >= 0; i--) {
+    const date = new Date(dateActuelle);
+    date.setMonth(date.getMonth() - i);
+    const prefixe = date.toISOString().slice(0, 7);
+    const label = date.toLocaleDateString("fr-FR", { month: "short", year: "2-digit" });
+
+    const ca = donnees.factures
+      .filter((f) => f.date?.startsWith(prefixe))
+      .reduce((s, f) => s + (Number(f.montant) || 0), 0);
+
+    const charges = donnees.depenses
+      .filter((d) => d.date?.startsWith(prefixe))
+      .reduce((s, d) => s + (Number(d.montant) || 0), 0);
+
+    mois.push({
+      mois:     label,
+      ca:       Math.round(ca),
+      depenses: Math.round(charges),
+      marge:    Math.round(ca - charges),
+    });
+  }
+
+  return mois;
+}, [donnees.factures, donnees.depenses, dateActuelle]);
+
+// Dépenses par catégorie
+const depensesParCategorie = useMemo(() => {
+  const map = new Map<string, number>();
+  for (const d of donnees.depenses) {
+    const cat = d.categorie || "Autre";
+    map.set(cat, (map.get(cat) ?? 0) + (Number(d.montant) || 0));
+  }
+  return Array.from(map.entries())
+    .map(([name, value]) => ({ name, value: Math.round(value) }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 6);
+}, [donnees.depenses]);
+
+// Top 5 chantiers par CA facturé
+const topChantiers = useMemo(() => {
+  const map = new Map<string, { nom: string; ca: number }>();
+  for (const f of donnees.factures) {
+    const nom = f.clientNom || "Sans chantier";
+    const ancien = map.get(nom) ?? { nom, ca: 0 };
+    map.set(nom, { nom, ca: ancien.ca + (Number(f.montant) || 0) });
+  }
+  return Array.from(map.values())
+    .sort((a, b) => b.ca - a.ca)
+    .slice(0, 5)
+    .map((c) => ({ ...c, ca: Math.round(c.ca) }));
+}, [donnees.factures]);
+
+// Encaissements vs Facturé par mois (3 derniers mois)
+const encaissementsMensuel = useMemo(() => {
+  if (!dateActuelle) return [];
+  const mois: { mois: string; facture: number; encaisse: number }[] = [];
+  for (let i = 2; i >= 0; i--) {
+    const date = new Date(dateActuelle);
+    date.setMonth(date.getMonth() - i);
+    const prefixe = date.toISOString().slice(0, 7);
+    const label = date.toLocaleDateString("fr-FR", { month: "long" });
+
+    const facture = donnees.factures
+      .filter((f) => f.date?.startsWith(prefixe))
+      .reduce((s, f) => s + (Number(f.montant) || 0), 0);
+
+    const encaisse = donnees.paiements
+      .filter((p) => p.date?.startsWith(prefixe))
+      .reduce((s, p) => s + (Number(p.montant) || 0), 0);
+
+    mois.push({
+      mois:     label,
+      facture:  Math.round(facture),
+      encaisse: Math.round(encaisse),
+    });
+  }
+  return mois;
+  }, [donnees.factures, donnees.paiements, dateActuelle]);
+
+
 
   const tauxEncaissement =
     calculs.totalFacture > 0
@@ -629,9 +734,9 @@ export default function DashboardPage() {
         <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#78847D]">
-              ChantierFlow · Pilotage
+              Enit · Pilotage
             </p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#173D3A] sm:text-4xl">
+            <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl">
               Tableau de bord
             </h1>
             <p className="mt-2 text-sm capitalize text-[#78847D]">
@@ -642,13 +747,13 @@ export default function DashboardPage() {
           <div className="flex flex-wrap gap-2">
             <a
               href="/rapports"
-              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#D9E2D7] bg-white px-4 py-2.5 text-sm font-semibold text-[#173D3A] transition hover:bg-[#EEF3EC]"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#D9E2D7] bg-white px-4 py-2.5 text-sm font-semibold text-[#0F172A] transition hover:bg-[#F1F5F9]"
             >
-              Voir les rapports ↗
+              Voir les rapports →
             </a>
             <a
               href="/chantiers"
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#173D3A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#24544D]"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0F172A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1E293B]"
             >
               + Nouveau chantier
             </a>
@@ -657,10 +762,10 @@ export default function DashboardPage() {
 
         <section>
           <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-[#173D3A]">
+            <h2 className="text-lg font-bold text-[#0F172A]">
               Vue financière
             </h2>
-            <span className="rounded-full bg-[#E8EEE5] px-3 py-1 text-xs font-semibold text-[#173D3A]">
+            <span className="rounded-full bg-[#E8EEE5] px-3 py-1 text-xs font-semibold text-[#0F172A]">
               Toutes périodes
             </span>
           </div>
@@ -670,35 +775,35 @@ export default function DashboardPage() {
               titre="Total facturé"
               valeur={euro(calculs.totalFacture)}
               description={`${donnees.factures.length} facture(s) enregistrée(s)`}
-              symbole="↗"
+              symbole="📋"
               couleur="#E8EEE5"
             />
             <CarteIndicateur
               titre="Total encaissé"
               valeur={euro(calculs.totalEncaisse)}
               description={`${tauxEncaissement.toFixed(0)} % du montant facturé encaissé`}
-              symbole="€"
+              symbole="💶"
               couleur="#E5EEE6"
             />
             <CarteIndicateur
               titre="Dépenses enregistrées"
               valeur={euro(calculs.totalDepenses)}
               description={`${donnees.depenses.length} dépense(s) enregistrée(s)`}
-              symbole="↘"
+              symbole="📉"
               couleur="#F5E9E1"
             />
             <CarteIndicateur
               titre="Reste à encaisser"
               valeur={euro(calculs.resteAEncaisser)}
               description={`${calculs.facturesImpayees.length} facture(s) non réglée(s) selon leur statut`}
-              symbole="◷"
+              symbole="⏳"
               couleur="#F5E9E1"
             />
           </div>
         </section>
 
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-2xl bg-[#173D3A] p-5 text-white sm:col-span-2">
+          <div className="rounded-2xl bg-[#0F172A] p-5 text-white sm:col-span-2">
             <p className="text-sm text-white/70">
               Solde de trésorerie simplifié
             </p>
@@ -713,7 +818,7 @@ export default function DashboardPage() {
 
           <div className="rounded-2xl border border-[#E5E9E1] bg-white p-5">
             <p className="text-sm text-[#78847D]">Facturé ce mois-ci</p>
-            <p className="mt-3 text-2xl font-bold text-[#173D3A]">
+            <p className="mt-3 text-2xl font-bold text-[#0F172A]">
               {euro(calculs.facturesMois)}
             </p>
             <p className="mt-2 text-xs text-[#78847D]">
@@ -723,7 +828,7 @@ export default function DashboardPage() {
 
           <div className="rounded-2xl border border-[#E5E9E1] bg-white p-5">
             <p className="text-sm text-[#78847D]">Encaissé ce mois-ci</p>
-            <p className="mt-3 text-2xl font-bold text-[#173D3A]">
+            <p className="mt-3 text-2xl font-bold text-[#0F172A]">
               {euro(calculs.paiementsMois)}
             </p>
             <p className="mt-2 text-xs text-[#78847D]">
@@ -754,9 +859,9 @@ export default function DashboardPage() {
             <GraphiqueAvancement chantiers={donnees.chantiers} />
             <a
               href="/chantiers"
-              className="mt-5 inline-flex text-sm font-semibold text-[#173D3A] hover:underline"
+              className="mt-5 inline-flex text-sm font-semibold text-[#0F172A] hover:underline"
             >
-              Gérer les chantiers →
+              Gérer les chantiers →
             </a>
           </CarteGraphique>
         </section>
@@ -802,7 +907,7 @@ export default function DashboardPage() {
                               ? "bg-red-100 text-red-700"
                               : taux >= 80
                                 ? "bg-orange-100 text-orange-800"
-                                : "bg-[#E8EEE5] text-[#173D3A]"
+                                : "bg-[#E8EEE5] text-[#0F172A]"
                           }`}
                         >
                           {chantier.budgetCalcule > 0
@@ -820,7 +925,7 @@ export default function DashboardPage() {
                               ? "#B91C1C"
                               : taux >= 80
                                 ? "#C77B51"
-                                : "#173D3A",
+                                : "#0F172A",
                           }}
                         />
                       </div>
@@ -847,8 +952,8 @@ export default function DashboardPage() {
           >
             {calculs.activite.length === 0 ? (
               <div className="rounded-xl bg-[#F7F5EF] p-5">
-                <p className="text-sm font-semibold text-[#173D3A]">
-                  Pas encore d’activité
+                <p className="text-sm font-semibold text-[#0F172A]">
+                  Pas encore d'activité
                 </p>
                 <p className="mt-1 text-sm text-[#78847D]">
                   Les opérations apparaîtront ici dès leur enregistrement.
@@ -864,17 +969,17 @@ export default function DashboardPage() {
                     <div
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold ${
                         operation.type === "Paiement"
-                          ? "bg-[#E8EEE5] text-[#173D3A]"
+                          ? "bg-[#E8EEE5] text-[#0F172A]"
                           : operation.type === "Dépense"
                             ? "bg-[#F5E9E1] text-[#9A5532]"
-                            : "bg-[#EAF0EF] text-[#173D3A]"
+                            : "bg-[#EAF0EF] text-[#0F172A]"
                       }`}
                     >
                       {operation.type === "Paiement"
-                        ? "€"
+                        ? "💶"
                         : operation.type === "Dépense"
-                          ? "−"
-                          : "↗"}
+                          ? "📉"
+                          : "📋"}
                     </div>
 
                     <div className="min-w-0 flex-1">
@@ -890,7 +995,7 @@ export default function DashboardPage() {
                       className={`shrink-0 text-sm font-bold ${
                         operation.type === "Dépense"
                           ? "text-[#9A5532]"
-                          : "text-[#173D3A]"
+                          : "text-[#0F172A]"
                       }`}
                     >
                       {operation.type === "Dépense" ? "−" : "+"}
@@ -909,7 +1014,7 @@ export default function DashboardPage() {
             description="Factures en retard ou en attente de règlement."
           >
             {calculs.facturesImpayees.length === 0 ? (
-              <p className="rounded-xl bg-[#E8EEE5] p-4 text-sm text-[#173D3A]">
+              <p className="rounded-xl bg-[#E8EEE5] p-4 text-sm text-[#0F172A]">
                 Aucune facture non réglée selon les statuts enregistrés.
               </p>
             ) : (
@@ -920,7 +1025,7 @@ export default function DashboardPage() {
                     className="flex items-center justify-between gap-3 rounded-xl border border-[#E5E9E1] p-3"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-[#173D3A]">
+                      <p className="truncate text-sm font-bold text-[#0F172A]">
                         {facture.numero}
                       </p>
                       <p className="mt-1 truncate text-xs text-[#78847D]">
@@ -937,7 +1042,7 @@ export default function DashboardPage() {
                       </span>
                     </div>
 
-                    <p className="shrink-0 text-sm font-bold text-[#173D3A]">
+                    <p className="shrink-0 text-sm font-bold text-[#0F172A]">
                       {euro(montantValide(facture.montant))}
                     </p>
                   </div>
@@ -947,9 +1052,9 @@ export default function DashboardPage() {
 
             <a
               href="/factures"
-              className="mt-4 inline-flex text-sm font-semibold text-[#173D3A] hover:underline"
+              className="mt-4 inline-flex text-sm font-semibold text-[#0F172A] hover:underline"
             >
-              Voir toutes les factures →
+              Voir toutes les factures →
             </a>
           </CarteGraphique>
 
@@ -959,8 +1064,9 @@ export default function DashboardPage() {
           >
             {calculs.alertesBudget.length === 0 ? (
               <div className="rounded-xl bg-[#E8EEE5] p-4">
-                <p className="text-sm font-semibold text-[#173D3A]">
-                  Aucun dépassement ou seuil d’alerte détecté
+                <p className="text-sm font-semibold text-[#0F172A]">
+                
+                  Aucun dépassement ou seuil d'alerte détecté
                 </p>
                 <p className="mt-1 text-xs leading-5 text-[#78847D]">
                   Les alertes sont calculées à partir du budget et des dépenses
@@ -1003,10 +1109,293 @@ export default function DashboardPage() {
               </div>
             )}
           </CarteGraphique>
+          {/* ==================== GRAPHIQUES ==================== */}
+{charge && (
+  <div className="space-y-6">
+
+    {/* Titre section */}
+    <h2 className="text-lg font-bold text-[#0F172A]">Analyse financière</h2>
+
+    {/* Courbe CA / Dépenses / Marge sur 12 mois */}
+    <div className="rounded-2xl border border-[#E6E8DF] bg-white p-6">
+      <h3 className="mb-1 text-sm font-bold text-[#0F172A]">
+        Évolution sur 12 mois
+      </h3>
+      <p className="mb-6 text-xs text-[#94A3B8]">
+        Chiffre d'affaires, dépenses et marge mensuelle
+      </p>
+      <ResponsiveContainer width="100%" height={260}>
+        <LineChart data={caMensuel} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#F0F2ED" />
+          <XAxis
+            dataKey="mois"
+            tick={{ fontSize: 11, fill: "#94A3B8" }}
+            tickLine={false}
+            axisLine={false}
+          />
+          <YAxis
+            tick={{ fontSize: 11, fill: "#94A3B8" }}
+            tickLine={false}
+            axisLine={false}
+            tickFormatter={(v: number) =>
+              v >= 1000 ? `${Math.round(v / 1000)}k€` : `${v}€`
+            }
+            width={48}
+          />
+          <Tooltip
+            formatter={(value, name) => [
+              new Intl.NumberFormat("fr-FR", {
+                style: "currency",
+                currency: "EUR",
+                maximumFractionDigits: 0,
+              }).format(Number(value ?? 0)),
+              name === "ca" ? "CA" : name === "depenses" ? "Dépenses" : "Marge",
+            ]}
+            contentStyle={{
+              borderRadius: 12,
+              border: "1px solid #E6E8DF",
+              fontSize: 13,
+            }}
+          />
+          <Legend
+            formatter={(value) =>
+              value === "ca" ? "CA" : value === "depenses" ? "Dépenses" : "Marge"
+            }
+          />
+          <Line
+            type="monotone"
+            dataKey="ca"
+            stroke="#0F172A"
+            strokeWidth={2.5}
+            dot={false}
+            activeDot={{ r: 5 }}
+          />
+          <Line
+            type="monotone"
+            dataKey="depenses"
+            stroke="#F5A623"
+            strokeWidth={2}
+            dot={false}
+            activeDot={{ r: 5 }}
+          />
+          <Line
+            type="monotone"
+            dataKey="marge"
+            stroke="#71C98D"
+            strokeWidth={2}
+            strokeDasharray="5 3"
+            dot={false}
+            activeDot={{ r: 5 }}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+
+    {/* Ligne : Dépenses par catégorie + Top chantiers */}
+    <div className="grid gap-6 lg:grid-cols-2">
+
+      {/* Camembert dépenses */}
+      <div className="rounded-2xl border border-[#E6E8DF] bg-white p-6">
+        <h3 className="mb-1 text-sm font-bold text-[#0F172A]">
+          Dépenses par catégorie
+        </h3>
+        <p className="mb-4 text-xs text-[#94A3B8]">Répartition globale</p>
+
+        {depensesParCategorie.length === 0 ? (
+          <div className="flex h-48 items-center justify-center text-sm text-[#94A3B8]">
+            Aucune dépense enregistrée
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <ResponsiveContainer width="100%" height={180}>
+              <PieChart>
+                <Pie
+                  data={depensesParCategorie}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={50}
+                  outerRadius={80}
+                  paddingAngle={3}
+                  dataKey="value"
+                >
+                  {depensesParCategorie.map((_, index) => (
+                    <Cell
+                      key={index}
+                      fill={[
+                        "#0F172A", "#2D6A4F", "#52B788",
+                        "#B7E4C7", "#F5A623", "#E76F51",
+                      ][index % 6]}
+                    />
+                  ))}
+                </Pie>
+                <Tooltip
+                  formatter={(value) =>
+                    new Intl.NumberFormat("fr-FR", {
+                      style: "currency",
+                      currency: "EUR",
+                      maximumFractionDigits: 0,
+                    }).format(Number(value ?? 0))
+                  }
+                  contentStyle={{
+                    borderRadius: 12,
+                    border: "1px solid #E6E8DF",
+                    fontSize: 13,
+                  }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+
+            {/* Légende */}
+            <div className="min-w-0 space-y-2 sm:w-44">
+              {depensesParCategorie.map((cat, i) => (
+                <div key={cat.name} className="flex items-center gap-2 text-xs">
+                  <div
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{
+                      background: [
+                        "#0F172A", "#2D6A4F", "#52B788",
+                        "#B7E4C7", "#F5A623", "#E76F51",
+                      ][i % 6],
+                    }}
+                  />
+                  <span className="truncate text-[#475569]">{cat.name}</span>
+                  <span className="ml-auto shrink-0 font-semibold text-[#0F172A]">
+                    {new Intl.NumberFormat("fr-FR", {
+                      maximumFractionDigits: 0,
+                    }).format(cat.value)} €
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Top chantiers */}
+      <div className="rounded-2xl border border-[#E6E8DF] bg-white p-6">
+        <h3 className="mb-1 text-sm font-bold text-[#0F172A]">
+          Top chantiers par CA facturé
+        </h3>
+        <p className="mb-6 text-xs text-[#94A3B8]">5 chantiers les plus rentables</p>
+
+        {topChantiers.length === 0 ? (
+          <div className="flex h-48 items-center justify-center text-sm text-[#94A3B8]">
+            Aucune facture liée à un chantier
+          </div>
+        ) : (
+          <ResponsiveContainer width="100%" height={200}>
+            <BarChart
+              data={topChantiers}
+              layout="vertical"
+              margin={{ top: 0, right: 8, left: 0, bottom: 0 }}
+            >
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="#F0F2ED"
+                horizontal={false}
+              />
+              <XAxis
+                type="number"
+                tick={{ fontSize: 11, fill: "#94A3B8" }}
+                tickLine={false}
+                axisLine={false}
+                tickFormatter={(v: number) =>
+                  v >= 1000 ? `${Math.round(v / 1000)}k€` : `${v}€`
+                }
+              />
+              <YAxis
+                type="category"
+                dataKey="nom"
+                tick={{ fontSize: 11, fill: "#475569" }}
+                tickLine={false}
+                axisLine={false}
+                width={90}
+                tickFormatter={(v: string) =>
+                  v.length > 14 ? v.slice(0, 14) + "…" : v
+                }
+              />
+              <Tooltip
+                formatter={(value) => [
+                  new Intl.NumberFormat("fr-FR", {
+                    style: "currency",
+                    currency: "EUR",
+                    maximumFractionDigits: 0,
+                  }).format(Number(value ?? 0)),
+                  "CA facturé",
+                ]}
+                contentStyle={{
+                  borderRadius: 12,
+                  border: "1px solid #E6E8DF",
+                  fontSize: 13,
+                }}
+              />
+              <Bar dataKey="ca" fill="#0F172A" radius={[0, 6, 6, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        )}
+      </div>
+    </div>
+
+    {/* Facturé vs Encaissé (3 derniers mois) */}
+    <div className="rounded-2xl border border-[#E6E8DF] bg-white p-6">
+      <h3 className="mb-1 text-sm font-bold text-[#0F172A]">
+        Facturé vs Encaissé
+      </h3>
+      <p className="mb-6 text-xs text-[#94A3B8]">
+        Comparaison sur les 3 derniers mois
+      </p>
+      <ResponsiveContainer width="100%" height={200}>
+        <BarChart
+          data={encaissementsMensuel}
+          margin={{ top: 4, right: 8, left: 0, bottom: 0 }}
+        >
+          <CartesianGrid strokeDasharray="3 3" stroke="#F0F2ED" />
+          <XAxis
+            dataKey="mois"
+            tick={{ fontSize: 12, fill: "#94A3B8" }}
+            tickLine={false}
+            axisLine={false}
+          />
+          <YAxis
+            tick={{ fontSize: 11, fill: "#94A3B8" }}
+            tickLine={false}
+            axisLine={false}
+            tickFormatter={(v: number) =>
+              v >= 1000 ? `${Math.round(v / 1000)}k€` : `${v}€`
+            }
+            width={48}
+          />
+          <Tooltip
+            formatter={(value, name) => [
+              new Intl.NumberFormat("fr-FR", {
+                style: "currency",
+                currency: "EUR",
+                maximumFractionDigits: 0,
+              }).format(Number(value ?? 0)),
+              name === "facture" ? "Facturé" : "Encaissé",
+            ]}
+            contentStyle={{
+              borderRadius: 12,
+              border: "1px solid #E6E8DF",
+              fontSize: 13,
+            }}
+          />
+          <Legend
+            formatter={(v) => (v === "facture" ? "Facturé" : "Encaissé")}
+          />
+          <Bar dataKey="facture"  fill="#0F172A" radius={[6, 6, 0, 0]} />
+          <Bar dataKey="encaisse" fill="#71C98D" radius={[6, 6, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+
+  </div>
+)}
         </section>
 
+
         <footer className="border-t border-[#E5E9E1] py-4 text-center text-xs leading-5 text-[#78847D]">
-          ChantierFlow · Indicateurs calculés à partir des données enregistrées
+          Enit · Indicateurs calculés à partir des données enregistrées
           sur cet appareil. Vérifie les montants et les statuts avant toute
           décision comptable.
         </footer>

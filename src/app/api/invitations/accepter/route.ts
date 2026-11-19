@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "DonnÃ©es invalides." }, { status: 400 });
+    return NextResponse.json({ error: "Données invalides." }, { status: 400 });
   }
 
   const token = typeof (body as Record<string, unknown>).token === "string"
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
   if (error) {
     console.error("Erreur acceptation invitation :", error.code, error.message);
     return NextResponse.json(
-      { error: messageRpc(error, "Invitation invalide ou expirÃ©e.") },
+      { error: messageRpc(error, "Invitation invalide ou expirée.") },
       { status: 400 },
     );
   }

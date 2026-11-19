@@ -100,7 +100,7 @@ export default function SignerDevisPage(){
         }
     }
 
-    const couleur = entreprise?.couleur ?? "#173D3A";
+    const couleur = entreprise?.couleur ?? "#0F172A";
     
     const totalHT = (devis?.lignes ?? []).reduce(
         (s, l) => s + l.quantite * l.prixUnitaire, 0
@@ -112,17 +112,17 @@ export default function SignerDevisPage(){
 
     if (chargement) {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-[#F4F6F0]">
+            <div className="flex min-h-screen items-center justify-center bg-[#F4F5F7]">
                 <p className="text-sm text-[#687771]">Chargement du devis…</p>
             </div>
         );
     }
     if (erreurPage) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F4F6F0] p-4">
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F5F7] p-4">
         <div className="w-full max-w-md rounded-3xl border border-rose-200 bg-white p-10 text-center">
           <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 text-3xl">❌</div>
-          <h1 className="text-xl font-bold text-[#1A2E28]">Lien invalide</h1>
+          <h1 className="text-xl font-bold text-[#0F172A]">Lien invalide</h1>
           <p className="mt-3 text-sm text-[#687771]">{erreurPage}</p>
         </div>
       </div>
@@ -136,7 +136,7 @@ export default function SignerDevisPage(){
     const expire = devis.lienExpire;
 
     return (
-    <div className="min-h-screen bg-[#F4F6F0] p-4 py-10">
+    <div className="min-h-screen bg-[#F4F5F7] p-4 py-10">
       <div className="mx-auto max-w-2xl space-y-6">
 
         {/* En-tête entreprise */}
@@ -168,48 +168,48 @@ export default function SignerDevisPage(){
 
         {/* Destinataire */}
         <div className="rounded-2xl border border-[#E6E8DF] bg-white p-6">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#9AA8A2]">Destinataire</p>
-          <p className="mt-2 text-base font-bold text-[#1A2E28]">{devis.client.nom || "Client"}</p>
-          {devis.client.adresse && <p className="text-sm text-[#5A6E65]">{devis.client.adresse}</p>}
-          {devis.client.email    && <p className="text-sm text-[#5A6E65]">{devis.client.email}</p>}
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">Destinataire</p>
+          <p className="mt-2 text-base font-bold text-[#0F172A]">{devis.client.nom || "Client"}</p>
+          {devis.client.adresse && <p className="text-sm text-[#475569]">{devis.client.adresse}</p>}
+          {devis.client.email    && <p className="text-sm text-[#475569]">{devis.client.email}</p>}
         </div>
 
         {/* Lignes du devis */}
         <div className="rounded-2xl border border-[#E6E8DF] bg-white overflow-hidden">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-[#E6E8DF] bg-[#F4F6F0]">
-                <th className="px-4 py-3 text-left font-semibold text-[#304D45]">Désignation</th>
-                <th className="px-4 py-3 text-right font-semibold text-[#304D45]">Qté</th>
-                <th className="px-4 py-3 text-right font-semibold text-[#304D45]">P.U. HT</th>
-                <th className="px-4 py-3 text-right font-semibold text-[#304D45]">TVA</th>
-                <th className="px-4 py-3 text-right font-semibold text-[#304D45]">Total HT</th>
+              <tr className="border-b border-[#E6E8DF] bg-[#F4F5F7]">
+                <th className="px-4 py-3 text-left font-semibold text-[#334155]">Désignation</th>
+                <th className="px-4 py-3 text-right font-semibold text-[#334155]">Qté</th>
+                <th className="px-4 py-3 text-right font-semibold text-[#334155]">P.U. HT</th>
+                <th className="px-4 py-3 text-right font-semibold text-[#334155]">TVA</th>
+                <th className="px-4 py-3 text-right font-semibold text-[#334155]">Total HT</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F0F2ED]">
               {devis.lignes.map((l, i) => (
                 <tr key={l.id ?? i}>
-                  <td className="px-4 py-3 text-[#1A2E28]">{l.destination}</td>
-                  <td className="px-4 py-3 text-right text-[#5A6E65]">{l.quantite}</td>
-                  <td className="px-4 py-3 text-right text-[#5A6E65]">{euro(l.prixUnitaire)}</td>
-                  <td className="px-4 py-3 text-right text-[#5A6E65]">
+                  <td className="px-4 py-3 text-[#0F172A]">{l.destination}</td>
+                  <td className="px-4 py-3 text-right text-[#475569]">{l.quantite}</td>
+                  <td className="px-4 py-3 text-right text-[#475569]">{euro(l.prixUnitaire)}</td>
+                  <td className="px-4 py-3 text-right text-[#475569]">
                     {l.tauxTVA === 0 ? "Autoliq." : `${l.tauxTVA ?? 20} %`}
                   </td>
-                  <td className="px-4 py-3 text-right font-semibold text-[#1A2E28]">
+                  <td className="px-4 py-3 text-right font-semibold text-[#0F172A]">
                     {euro(l.quantite * l.prixUnitaire)}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <div className="border-t border-[#E6E8DF] bg-[#F4F6F0] px-4 py-4 space-y-1">
-            <div className="flex justify-between text-sm text-[#5A6E65]">
+          <div className="border-t border-[#E6E8DF] bg-[#F4F5F7] px-4 py-4 space-y-1">
+            <div className="flex justify-between text-sm text-[#475569]">
               <span>Total HT</span><span>{euro(totalHT)}</span>
             </div>
-            <div className="flex justify-between text-sm text-[#5A6E65]">
+            <div className="flex justify-between text-sm text-[#475569]">
               <span>TVA</span><span>{euro(totalTVA)}</span>
             </div>
-            <div className="flex justify-between font-bold text-[#1A2E28]">
+            <div className="flex justify-between font-bold text-[#0F172A]">
               <span>Total TTC</span><span className="text-lg">{euro(totalTTC)}</span>
             </div>
           </div>
@@ -248,8 +248,8 @@ export default function SignerDevisPage(){
           </div>
         ) : (
           <div className="rounded-2xl border border-[#E6E8DF] bg-white p-6">
-            <h2 className="text-base font-bold text-[#1A2E28]">Signer ce devis</h2>
-            <p className="mt-1 text-sm text-[#5A6E65]">
+            <h2 className="text-base font-bold text-[#0F172A]">Signer ce devis</h2>
+            <p className="mt-1 text-sm text-[#475569]">
               En signant, vous acceptez le devis et autorisez {entreprise.nom} à commencer les travaux.
             </p>
 
@@ -261,7 +261,7 @@ export default function SignerDevisPage(){
 
             <form onSubmit={signer} className="mt-5 space-y-4">
               <div>
-                <label className="mb-2 block text-sm font-semibold text-[#304D45]">
+                <label className="mb-2 block text-sm font-semibold text-[#334155]">
                   Votre nom complet <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -270,11 +270,11 @@ export default function SignerDevisPage(){
                   value={nom}
                   onChange={(e) => setNom(e.target.value)}
                   placeholder="Jean Dupont"
-                  className="w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm outline-none focus:border-[#71947C] focus:ring-4 focus:ring-[#B8D0B7]/30"
+                  className="w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm outline-none focus:border-[#71947C] focus:ring-4 focus:ring-[#94A3B8]/30"
                 />
               </div>
 
-              <div className="rounded-xl bg-[#F4F6F0] p-4 text-xs text-[#687771] leading-relaxed">
+              <div className="rounded-xl bg-[#F4F5F7] p-4 text-xs text-[#687771] leading-relaxed">
                 En cliquant sur « Accepter et signer », vous confirmez avoir lu et accepté
                 ce devis n° <strong>{devis.numero}</strong> d'un montant de{" "}
                 <strong>{euro(totalTTC)} TTC</strong>. Cette signature électronique
@@ -294,8 +294,8 @@ export default function SignerDevisPage(){
         )}
 
         {/* Footer */}
-        <p className="text-center text-xs text-[#9AA8A2]">
-          Document généré par <strong>ChantierFlow</strong>
+        <p className="text-center text-xs text-[#94A3B8]">
+          Document généré par <strong>Enit</strong>
           {entreprise.identifiantLegal && ` · SIRET ${entreprise.identifiantLegal}`}
         </p>
 

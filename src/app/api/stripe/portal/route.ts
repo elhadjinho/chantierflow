@@ -8,7 +8,7 @@ export async function POST(){
     if (isResponse(ctx)) return ctx.response;
 
     if(!["owner", "admin"].includes(ctx.role)){
-        return jsonError("Accès non autorisé.", 403);
+        return jsonError("AccÃ¨s non autorisÃ©.", 403);
     }
 
     const { data :org} = await ctx.supabase

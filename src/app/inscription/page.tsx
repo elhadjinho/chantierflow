@@ -65,7 +65,7 @@ export default function InscriptionPage() {
     <main className="auth-page">
       <section className="auth-card">
         <Link href="/" className="auth-brand">
-          ChantierFlow
+          Enit
         </Link>
 
         <h1>Crée ton compte</h1>

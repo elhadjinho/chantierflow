@@ -31,9 +31,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const body = await readJsonObject(request);
-  if (!body) return jsonError("DonnÃ©es invalides.", 400);
+  if (!body) return jsonError("Données invalides.", 400);
 
-  if (!isUuid(body.clientId)) return jsonError("SÃ©lectionne un client existant.", 400);
+  if (!isUuid(body.clientId)) return jsonError("Sélectionne un client existant.", 400);
 
   const parsed = parseLignes(body.lignes);
   if ("error" in parsed) return jsonError(parsed.error, 400);
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
   if (limite) return limite;
 
   if (ctx.role === "accountant") {
-    return jsonError("Votre rÃ´le ne permet pas de crÃ©er un devis.", 403);
+    return jsonError("Votre rôle ne permet pas de créer un devis.", 403);
   }
 
   const { data: numero, error: numError } = await ctx.supabase.rpc(
@@ -62,8 +62,8 @@ export async function POST(request: NextRequest) {
   );
 
   if (numError || typeof numero !== "string") {
-    console.error("Erreur numÃ©rotation devis :", numError?.code);
-    return jsonError("Impossible de gÃ©nÃ©rer le numÃ©ro du devis.", 500);
+    console.error("Erreur numérotation devis :", numError?.code);
+    return jsonError("Impossible de générer le numéro du devis.", 500);
   }
   let chantierId: string | null = null;
   let chantierNom = "";
@@ -84,11 +84,11 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error) {
-    console.error("Erreur crÃ©ation devis :", error.code);
+    console.error("Erreur création devis :", error.code);
     if (error.code === "23503") {
       return jsonError("Ce client n'existe pas dans votre entreprise.", 400);
     }
-    return jsonError("Impossible de crÃ©er ce devis.", 400);
+    return jsonError("Impossible de créer ce devis.", 400);
   }
 
 

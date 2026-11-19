@@ -48,7 +48,7 @@ export const PARAMETRES_PAR_DEFAUT: Parametres = {
   numeroTVA: "",
   devise: "EUR",
   formatDate: "DD/MM/YYYY",
-  couleur: "#173D3A",
+  couleur: "#0F172A",
   banque: "",
   iban: "",
   bic: "",

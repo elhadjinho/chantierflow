@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
 
   const supabase = await createClient();
 
-  // On cast en Record pour éviter les problèmes de types selon la version Stripe
+  // On cast en Record pour Ã©viter les problÃ¨mes de types selon la version Stripe
   const obj = event.data.object as unknown as Record<string, unknown>;
 
   switch (event.type) {
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
       const statut =
         status === "active" ? "actif" :
         status === "past_due" ? "en_retard" :
-        status === "canceled" ? "annulé" : "actif";
+        status === "canceled" ? "annulÃ©" : "actif";
 
       if (orgId) {
         await mettreAJourPlan(supabase, orgId, plan, statut, subId, periodEnd ?? null);
@@ -90,13 +90,13 @@ export async function POST(request: NextRequest) {
       const subId = obj.id as string;
 
       if (orgId) {
-        await mettreAJourPlan(supabase, orgId, "gratuit", "annulé", subId);
+        await mettreAJourPlan(supabase, orgId, "gratuit", "annulÃ©", subId);
       }
       break;
     }
 
     case "invoice.payment_failed": {
-      // subscription est présent sur l'objet Invoice mais les types varient
+      // subscription est prÃ©sent sur l'objet Invoice mais les types varient
       const subId = (obj as Record<string, unknown>).subscription as string | null;
 
       if (subId) {

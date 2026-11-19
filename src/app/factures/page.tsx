@@ -47,7 +47,7 @@ type FactureAvecSolde = Facture & {
   statutModifiable: StatutFacture;
 };
 
-const EVENEMENT_MAJ = "chantierflow-data-updated";
+const EVENEMENT_MAJ = "enit-data-updated";
 
 async function appelApi<T>(url: string, init?: RequestInit): Promise<T> {
   const reponse = await fetch(url, {
@@ -233,6 +233,7 @@ export default function FacturesPage() {
   const [erreur, setErreur] = useState("");
   const [recherche, setRecherche] = useState("");
   const [filtreStatut, setFiltreStatut] = useState("Toutes");
+  const [relanceEnCours, setRelanceEnCours] = useState<string | null>(null);
 
   // Lecture des factures et paiements depuis l'API (Supabase).
   useEffect(() => {
@@ -282,6 +283,42 @@ export default function FacturesPage() {
     () => calculerFactures(factures, paiements),
     [factures, paiements]
   );
+  async function envoyerRelance(facture: Facture) {
+    if (relanceEnCours) return;
+
+    if (facture.statut === "Payée") {
+      alert("Cette facture est déjà réglée.");
+      return;
+    }
+
+    const emailSaisi = window.prompt(
+      `Adresse e-mail du destinataire pour la relance de ${facture.numero} :`,
+      "",
+    );
+
+    if (emailSaisi === null) return;
+
+    setRelanceEnCours(facture.id);
+
+    try {
+      await appelApi("/api/email/relance", {
+        method: "POST",
+        body: JSON.stringify({
+          factureId: facture.id,
+          email: emailSaisi.trim() || undefined,
+        }),
+      });
+      alert(`Relance envoyée pour la facture ${facture.numero} ✓`);
+    } catch (error) {
+      setErreur(
+        error instanceof Error
+          ? error.message
+          : "Impossible d'envoyer la relance.",
+      );
+    } finally {
+      setRelanceEnCours(null);
+    }
+  }
 
   async function changerStatut(
     id: string,
@@ -479,7 +516,7 @@ export default function FacturesPage() {
         <div className="mb-8">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#61746E] transition hover:text-[#173D3A]"
+            className="inline-flex items-center gap-2 text-sm font-medium text-[#475569] transition hover:text-[#0F172A]"
           >
             <span aria-hidden="true">←</span>
             Retour au tableau de bord
@@ -492,7 +529,7 @@ export default function FacturesPage() {
                 Gestion financière
               </div>
 
-              <h1 className="text-3xl font-bold tracking-tight text-[#173D3A] sm:text-4xl">
+              <h1 className="text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl">
                 Mes factures
               </h1>
 
@@ -504,7 +541,7 @@ export default function FacturesPage() {
 
             <Link
               href="/devis"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#173D3A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#24544D] focus:outline-none focus:ring-4 focus:ring-[#B8D0B7]/60"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1E293B] focus:outline-none focus:ring-4 focus:ring-[#94A3B8]/60"
             >
               <span className="text-lg" aria-hidden="true">+</span>
               Créer un devis
@@ -531,11 +568,11 @@ export default function FacturesPage() {
               <span className="text-sm font-medium text-[#718078]">
                 Total facturé
               </span>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF3EC] text-lg text-[#315D4E]">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F1F5F9] text-lg text-[#1E293B]">
                 ▤
               </span>
             </div>
-            <p className="mt-4 break-words text-2xl font-bold tracking-tight text-[#173D3A]">
+            <p className="mt-4 break-words text-2xl font-bold tracking-tight text-[#0F172A]">
               {euro(montantTotal)}
             </p>
             <p className="mt-1 text-xs text-[#829087]">
@@ -586,7 +623,7 @@ export default function FacturesPage() {
                 !
               </span>
             </div>
-            <p className="mt-4 text-3xl font-bold tracking-tight text-[#173D3A]">
+            <p className="mt-4 text-3xl font-bold tracking-tight text-[#0F172A]">
               {nombreEnRetard}
             </p>
             <p className="mt-1 text-xs text-[#829087]">
@@ -600,7 +637,7 @@ export default function FacturesPage() {
           <div className="border-b border-[#E9ECE5] px-5 py-5 sm:px-7">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
-                <h2 className="text-xl font-bold text-[#173D3A]">
+                <h2 className="text-xl font-bold text-[#0F172A]">
                   Historique des factures
                 </h2>
                 <p className="mt-1 text-sm text-[#7A8980]">
@@ -608,7 +645,7 @@ export default function FacturesPage() {
                 </p>
               </div>
 
-              <span className="inline-flex w-fit items-center gap-2 rounded-full bg-[#EEF3EC] px-3.5 py-2 text-sm font-semibold text-[#315D4E]">
+              <span className="inline-flex w-fit items-center gap-2 rounded-full bg-[#F1F5F9] px-3.5 py-2 text-sm font-semibold text-[#1E293B]">
                 <span className="h-2 w-2 rounded-full bg-[#71947C]" />
                 {facturesFiltrees.length} résultat(s)
               </span>
@@ -628,7 +665,7 @@ export default function FacturesPage() {
                   onChange={(event) => setRecherche(event.target.value)}
                   placeholder="Rechercher par numéro, client ou devis..."
                   aria-label="Rechercher une facture"
-                  className="min-h-12 w-full rounded-xl border border-[#E0E5DD] bg-[#FCFCFA] py-3 pl-11 pr-4 text-sm text-[#203B38] outline-none transition placeholder:text-[#9AA69E] focus:border-[#71947C] focus:bg-white focus:ring-4 focus:ring-[#B8D0B7]/25"
+                  className="min-h-12 w-full rounded-xl border border-[#E0E5DD] bg-[#FCFCFA] py-3 pl-11 pr-4 text-sm text-[#203B38] outline-none transition placeholder:text-[#9AA69E] focus:border-[#71947C] focus:bg-white focus:ring-4 focus:ring-[#94A3B8]/25"
                 />
               </div>
 
@@ -636,7 +673,7 @@ export default function FacturesPage() {
                 value={filtreStatut}
                 onChange={(event) => setFiltreStatut(event.target.value)}
                 aria-label="Filtrer les factures par statut"
-                className="min-h-12 rounded-xl border border-[#E0E5DD] bg-[#FCFCFA] px-4 py-3 text-sm font-medium text-[#40584F] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#B8D0B7]/25 lg:min-w-48"
+                className="min-h-12 rounded-xl border border-[#E0E5DD] bg-[#FCFCFA] px-4 py-3 text-sm font-medium text-[#40584F] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#94A3B8]/25 lg:min-w-48"
               >
                 <option value="Toutes">Tous les statuts</option>
                 <option value="À payer">À payer</option>
@@ -650,11 +687,11 @@ export default function FacturesPage() {
           <div className="space-y-3 px-5 py-4 sm:px-7">
             {facturesFiltrees.length === 0 ? (
               <div className="flex flex-col items-center px-4 py-14 text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EEF3EC] text-3xl text-[#315D4E]">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F1F5F9] text-3xl text-[#1E293B]">
                   ▤
                 </div>
 
-                <h3 className="mt-5 text-lg font-bold text-[#173D3A]">
+                <h3 className="mt-5 text-lg font-bold text-[#0F172A]">
                   {factures.length === 0
                     ? "Aucune facture pour le moment"
                     : "Aucune facture trouvée"}
@@ -669,7 +706,7 @@ export default function FacturesPage() {
                 {factures.length === 0 ? (
                   <Link
                     href="/devis"
-                    className="mt-5 rounded-xl bg-[#173D3A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#24544D]"
+                    className="mt-5 rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1E293B]"
                   >
                     Consulter les devis →
                   </Link>
@@ -680,7 +717,7 @@ export default function FacturesPage() {
                       setRecherche("");
                       setFiltreStatut("Toutes");
                     }}
-                    className="mt-5 text-sm font-semibold text-[#315D4E] underline underline-offset-4 hover:text-[#173D3A]"
+                    className="mt-5 text-sm font-semibold text-[#1E293B] underline underline-offset-4 hover:text-[#0F172A]"
                   >
                     Effacer les filtres
                   </button>
@@ -695,7 +732,7 @@ export default function FacturesPage() {
                   <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-md bg-[#F0F3ED] px-2.5 py-1 font-mono text-xs font-bold text-[#315D4E]">
+                        <span className="rounded-md bg-[#F0F3ED] px-2.5 py-1 font-mono text-xs font-bold text-[#1E293B]">
                           {facture.numero}
                         </span>
 
@@ -773,7 +810,7 @@ export default function FacturesPage() {
                         <p className="text-xs font-medium text-[#829087]">
                           Montant de la facture
                         </p>
-                        <p className="mt-1 text-2xl font-bold tracking-tight text-[#173D3A]">
+                        <p className="mt-1 text-2xl font-bold tracking-tight text-[#0F172A]">
                           {euro(facture.montant)}
                         </p>
                       </div>
@@ -794,7 +831,7 @@ export default function FacturesPage() {
                                   | "En retard"
                               )
                             }
-                            className="min-h-10 w-full rounded-lg border border-[#DCE3DA] bg-[#FCFCFA] px-3 py-2 text-sm font-medium text-[#304D45] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#B8D0B7]/25"
+                            className="min-h-10 w-full rounded-lg border border-[#DCE3DA] bg-[#FCFCFA] px-3 py-2 text-sm font-medium text-[#334155] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#94A3B8]/25"
                           >
                             <option value="À payer">À payer</option>
                             <option value="En retard">En retard</option>
@@ -809,11 +846,21 @@ export default function FacturesPage() {
                       <button
                         type="button"
                         onClick={() => telechargerPDF(facture)}
-                        className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#173D3A] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#24544D] focus:outline-none focus:ring-4 focus:ring-[#B8D0B7]/50"
+                        className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#1E293B] focus:outline-none focus:ring-4 focus:ring-[#94A3B8]/50"
                       >
                         <span aria-hidden="true">↓</span>
                         Télécharger le PDF
                       </button>
+
+                      {facture.statut !== "Payée" && (
+                        <button
+                          onClick={() => void envoyerRelance(facture)}
+                          disabled={relanceEnCours === facture.id}
+                          className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#334155] hover:bg-[#F1F5F9] disabled:opacity-60"
+                          >
+                            {relanceEnCours === facture.id ? "Envoi…" : "✉️ Relancer"}
+                          </button>
+                      )}
 
                       <Link
                         href="/paiements"
@@ -842,7 +889,7 @@ export default function FacturesPage() {
         </section>
 
         <p className="mt-5 text-center text-xs leading-5 text-[#8A968D]">
-          ChantierFlow · Gestion financière simplifiée
+          Enit · Gestion financière simplifiée
         </p>
       </div>
     </div>

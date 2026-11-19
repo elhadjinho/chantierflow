@@ -33,7 +33,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const body = await readJsonObject(request);
-  if (!body) return jsonError("DonnÃ©es invalides.", 400);
+  if (!body) return jsonError("Données invalides.", 400);
 
   const parsed = parseChantierBody(body, false);
   if ("error" in parsed) return jsonError(parsed.error, 400);
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
   if (limite) return limite;
 
   if (ctx.role === "accountant") {
-    return jsonError("Votre rÃ´le ne permet pas de crÃ©er un chantier.", 403);
+    return jsonError("Votre rôle ne permet pas de créer un chantier.", 403);
   }
 
   const { data, error } = await ctx.supabase
@@ -59,12 +59,12 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error) {
-    console.error("Erreur crÃ©ation chantier :", error.code);
+    console.error("Erreur création chantier :", error.code);
     // 23503 : le client n'existe pas dans cette entreprise
     if (error.code === "23503") {
       return jsonError("Ce client n'existe pas dans votre entreprise.", 400);
     }
-    return jsonError("Impossible de crÃ©er ce chantier.", 400);
+    return jsonError("Impossible de créer ce chantier.", 400);
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

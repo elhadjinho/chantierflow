@@ -50,7 +50,7 @@ export default function RejoindreEntreprise() {
       <div className="w-full max-w-md rounded-3xl border border-[#E6E8DF] bg-white p-10 text-center shadow-sm">
         {statut === "attente" && (
           <>
-            <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EBF0E8]">
+            <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F1F5F9]">
               <span className="text-3xl">⏳</span>
             </div>
             <h1 className="text-xl font-bold text-[#1E2D29]">
@@ -87,7 +87,7 @@ export default function RejoindreEntreprise() {
             <p className="mt-3 text-sm text-[#687771]">{message}</p>
             <a
               href="/connexion"
-              className="mt-6 inline-block rounded-xl bg-[#173D3A] px-6 py-3 text-sm font-semibold text-white hover:bg-[#24564D]"
+              className="mt-6 inline-block rounded-xl bg-[#0F172A] px-6 py-3 text-sm font-semibold text-white hover:bg-[#24564D]"
             >
               Aller à la connexion
             </a>

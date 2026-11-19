@@ -12,7 +12,6 @@ const POINTAGE_SELECT = `
   chantier_id,
   chantier:chantiers(nom),
   user_id,
-  user:organization_members!inner(full_name),
   date,
   heures,
   taux_horaire,
@@ -21,18 +20,29 @@ const POINTAGE_SELECT = `
 `;
  
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function toPointage(r: any) {
+function toPointage(r: any, userNom: string) {
   return {
     id:          r.id as string,
     chantierId:  r.chantier_id as string,
     chantierNom: (r.chantier?.nom ?? "") as string,
     userId:      r.user_id as string,
-    userNom:     (r.user?.full_name ?? r.user_id) as string,
+    userNom,
     date:        r.date as string,
     heures:      Number(r.heures),
     tauxHoraire: Number(r.taux_horaire ?? 0),
     description: (r.description ?? "") as string,
   };
+}
+ 
+async function getUserNom(ctx: Awaited<ReturnType<typeof getAuthContext>> & { supabase: unknown }, userId: string): Promise<string> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data } = await (ctx as any).supabase
+    .from("organization_members")
+    .select("full_name")
+    .eq("organization_id", (ctx as any).organizationId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return data?.full_name ?? userId;
 }
  
 export async function PATCH(
@@ -43,12 +53,11 @@ export async function PATCH(
   if (!isUuid(id)) return jsonError("Identifiant invalide.", 400);
  
   const body = await readJsonObject(request);
-  if (!body) return jsonError("Données invalides.", 400);
+  if (!body) return jsonError("DonnÃ©es invalides.", 400);
  
   const ctx = await getAuthContext();
   if (isResponse(ctx)) return ctx.response;
  
-  // Vérifie que le pointage existe et appartient à l'orga
   const { data: existant } = await ctx.supabase
     .from("pointages")
     .select("id, user_id")
@@ -58,7 +67,6 @@ export async function PATCH(
  
   if (!existant) return jsonError("Pointage introuvable.", 404);
  
-  // Un collaborateur ne peut modifier que ses propres pointages
   const peutGererEquipe = ["owner", "admin", "manager"].includes(ctx.role);
   if (!peutGererEquipe && existant.user_id !== ctx.user.id) {
     return jsonError("Vous ne pouvez modifier que vos propres pointages.", 403);
@@ -66,7 +74,7 @@ export async function PATCH(
  
   const heures = Number(body.heures);
   if (!Number.isFinite(heures) || heures <= 0 || heures > 24)
-    return jsonError("Les heures doivent être entre 0 et 24.", 400);
+    return jsonError("Les heures doivent Ãªtre entre 0 et 24.", 400);
  
   const tauxHoraire = Number(body.tauxHoraire ?? 0);
   if (!Number.isFinite(tauxHoraire) || tauxHoraire < 0)
@@ -99,7 +107,9 @@ export async function PATCH(
   }
  
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return NextResponse.json({ pointage: toPointage(data as any) });
+  const userNom = await getUserNom(ctx as any, (data as any).user_id);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return NextResponse.json({ pointage: toPointage(data as any, userNom) });
 }
  
 export async function DELETE(
@@ -138,4 +148,3 @@ export async function DELETE(
  
   return new NextResponse(null, { status: 204 });
 }
- 

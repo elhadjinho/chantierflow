@@ -50,7 +50,7 @@ export async function GET(){
     .from("devis")
     .select("id, numero")
     .eq("organization_id", ctx.organizationId)
-    .eq("statut", "Envoyé")
+    .eq("statut", "EnvoyÃ©")
     .lt("date", il_y_a_30j.toISOString().split("T")[0])
     .limit(3);
 
@@ -58,8 +58,8 @@ export async function GET(){
         notifcations.push({
             id: `devis-expires-${aujd}`,
             type: "devis_expire",
-            titre: "Devis sans réponse",
-            message: `${devisExpires!.length} devis envoyé(s) il y a plus de 30 jours sans réponse.`,
+            titre: "Devis sans rÃ©ponse",
+            message: `${devisExpires!.length} devis envoyÃ©(s) il y a plus de 30 jours sans rÃ©ponse.`,
             lu: false,
             lien: "/devis",
             createdAt: maintenant.toISOString(),
@@ -89,8 +89,8 @@ export async function GET(){
             notifcations.push({
                 id: `limite-${table}`,
                 type: "limite_plan",
-                titre: "Limite plan approchée",
-                message: `Vous avez utilisé ${count}/${limite} ${label}. Pensez à passer à un plan supérieur.`,
+                titre: "Limite plan approchÃ©e",
+                message: `Vous avez utilisÃ© ${count}/${limite} ${label}. Pensez Ã  passer Ã  un plan supÃ©rieur.`,
                 lu: false,
                 lien: "/abonnement",
                 createdAt: maintenant.toISOString(),
@@ -115,7 +115,7 @@ export async function GET(){
             id: `stock-bas-${aujd}`,
             type: "stock_bas",
             titre: "Stock faible",
-            message: `${alertesStock.length} matériau(x) en dessous du seuil d'alerte.`,
+            message: `${alertesStock.length} matÃ©riau(x) en dessous du seuil d'alerte.`,
             lu: false,
             lien: "/stocks",
             createdAt: maintenant.toISOString(),

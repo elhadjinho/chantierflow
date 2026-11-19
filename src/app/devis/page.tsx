@@ -288,7 +288,7 @@ export default function DevisPage() {
   async function envoyerParEmail(item: Devis){
     const message = window.prompt(
       `Message personnalisé pour ${item.clientNom} (optionnel) :`,
-      `Veuillez trouver ci-joint votre devis nÂ° ${item.numero}.`
+      `Veuillez trouver ci-joint votre devis n° ${item.numero}.`
     );
     if(message === null) return;
 
@@ -324,7 +324,7 @@ export default function DevisPage() {
     .catch(() => alert("Impossible de récupérer le lien."));
   }
 
-  // Accepter un devis crÃ©e automatiquement la facture cÃ´tÃ© serveur.
+  // Accepter un devis crée automatiquement la facture côté serveur.
   async function changerStatut(id: string, statut: StatutDevis) {
     const devisModifie = devis.find((item) => item.id === id);
 
@@ -390,11 +390,11 @@ export default function DevisPage() {
           </div>
         )}
 
-        {/* En-tÃªte */}
+        {/* En-tête */}
         <div className="mb-8">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#61746E] transition hover:text-[#173D3A]"
+            className="inline-flex items-center gap-2 text-sm font-medium text-[#475569] transition hover:text-[#0F172A]"
           >
             <span aria-hidden="true">←</span>
             Retour au tableau de bord
@@ -407,7 +407,7 @@ export default function DevisPage() {
                 Gestion commerciale
               </div>
 
-              <h1 className="text-3xl font-bold tracking-tight text-[#173D3A] sm:text-4xl">
+              <h1 className="text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl">
                 Mes devis
               </h1>
 
@@ -420,7 +420,7 @@ export default function DevisPage() {
             <button
               type="button"
               onClick={() => setFormOpen(!formOpen)}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#173D3A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#24544D] focus:outline-none focus:ring-4 focus:ring-[#B8D0B7]/60"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1E293B] focus:outline-none focus:ring-4 focus:ring-[#94A3B8]/60"
             >
               <span className="text-xl leading-none">
                 {formOpen ? "A" : "+"}
@@ -440,11 +440,11 @@ export default function DevisPage() {
               <span className="text-sm font-medium text-[#718078]">
                 Nombre de devis
               </span>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF3EC] text-lg text-[#315D4E]">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F1F5F9] text-lg text-[#1E293B]">
                 ▤
               </span>
             </div>
-            <p className="mt-4 text-3xl font-bold tracking-tight text-[#173D3A]">
+            <p className="mt-4 text-3xl font-bold tracking-tight text-[#0F172A]">
               {charge ? devis.length : "â"}
             </p>
             <p className="mt-1 text-xs text-[#829087]">
@@ -461,7 +461,7 @@ export default function DevisPage() {
                 €
               </span>
             </div>
-            <p className="mt-4 break-words text-2xl font-bold tracking-tight text-[#173D3A]">
+            <p className="mt-4 break-words text-2xl font-bold tracking-tight text-[#0F172A]">
               {charge ? euro(montantTotal) : "-"}
             </p>
             <p className="mt-1 text-xs text-[#829087]">
@@ -478,7 +478,7 @@ export default function DevisPage() {
                 ◷
               </span>
             </div>
-            <p className="mt-4 text-3xl font-bold tracking-tight text-[#173D3A]">
+            <p className="mt-4 text-3xl font-bold tracking-tight text-[#0F172A]">
               {charge ? nombreEnAttente : "-"}
             </p>
             <p className="mt-1 text-xs text-[#829087]">
@@ -495,7 +495,7 @@ export default function DevisPage() {
                 ◷
               </span>
             </div>
-            <p className="mt-4 text-3xl font-bold tracking-tight text-[#173D3A]">
+            <p className="mt-4 text-3xl font-bold tracking-tight text-[#0F172A]">
               {charge ? nombreAcceptes : "-"}
             </p>
             <p className="mt-1 break-words text-xs text-[#829087]">
@@ -504,14 +504,14 @@ export default function DevisPage() {
           </div>
         </section>
 
-        {/* Formulaire de crÃ©ation */}
+        {/* Formulaire de création */}
         {formOpen && (
-          <section className="mb-8 overflow-hidden rounded-2xl border border-[#DCE5DB] bg-white shadow-[0_8px_28px_rgba(23,61,58,0.06)]">
+          <section className="mb-8 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_8px_28px_rgba(23,61,58,0.06)]">
             <div className="border-b border-[#E9ECE5] bg-[#F0F4ED] px-5 py-5 sm:px-7">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#718879]">
                 Nouveau document
               </p>
-              <h2 className="mt-1 text-xl font-bold text-[#173D3A]">
+              <h2 className="mt-1 text-xl font-bold text-[#0F172A]">
                 Créer un devis
               </h2>
               <p className="mt-1 text-sm text-[#687771]">
@@ -531,7 +531,7 @@ export default function DevisPage() {
                   </p>
                   <Link
                     href="/clients"
-                    className="mt-4 inline-flex rounded-lg bg-[#173D3A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#24544D]"
+                    className="mt-4 inline-flex rounded-lg bg-[#0F172A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1E293B]"
                   >
                     Accéder aux clients →
                   </Link>
@@ -540,7 +540,7 @@ export default function DevisPage() {
                 <form onSubmit={creerDevis} className="space-y-6">
                   <div className="grid gap-5 md:grid-cols-2">
                     <label className="block">
-                      <span className="mb-2 block text-sm font-semibold text-[#304D45]">
+                      <span className="mb-2 block text-sm font-semibold text-[#334155]">
                         Client <span className="text-[#B96F4D]">*</span>
                       </span>
                       <select
@@ -549,7 +549,7 @@ export default function DevisPage() {
                         onChange={(event) =>
                           setClientId(event.target.value)
                         }
-                        className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#B8D0B7]/30"
+                        className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#94A3B8]/30"
                       >
                         <option value="">Choisir un client</option>
                         {clients.map((client) => (
@@ -560,13 +560,13 @@ export default function DevisPage() {
                       </select>
                     </label>
                     <label className="block">
-                      <span className="mb-2 block text-sm font-semibold text-[#304D45]">
+                      <span className="mb-2 block text-sm font-semibold text-[#334155]">
                         Chantier <span className="text-xs font-normal text-[#829087]">(Optionnel)</span>
                       </span>
                       <select
                         value={chantierId}
                         onChange={(e)=>setChantierId(e.target.value)}
-                        className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#B8D0B7]/30"
+                        className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#94A3B8]/30"
                         >
                           <option value="">- Aucun chaniter -</option>
                           {chantiers.map((c)=>(
@@ -576,7 +576,7 @@ export default function DevisPage() {
                     </label>
 
                     <label className="block">
-                      <span className="mb-2 block text-sm font-semibold text-[#304D45]">
+                      <span className="mb-2 block text-sm font-semibold text-[#334155]">
                         Date du devis{" "}
                         <span className="text-[#B96F4D]">*</span>
                       </span>
@@ -587,7 +587,7 @@ export default function DevisPage() {
                         onChange={(event) =>
                           setDate(event.target.value)
                         }
-                        className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#B8D0B7]/30"
+                        className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#94A3B8]/30"
                       />
                     </label>
                   </div>
@@ -595,12 +595,12 @@ export default function DevisPage() {
                   <div className="border-t border-[#EDF0EA]" />
 
                   <div>
-                    <h3 className="mb-4 text-sm font-bold text-[#173D3A]">
+                    <h3 className="mb-4 text-sm font-bold text-[#0F172A]">
                       Détails de la prestation
                     </h3>
 
                     <label className="block">
-                      <span className="mb-2 block text-sm font-semibold text-[#304D45]">
+                      <span className="mb-2 block text-sm font-semibold text-[#334155]">
                         Désignation{" "}
                         <span className="text-[#B96F4D]">*</span>
                       </span>
@@ -611,13 +611,13 @@ export default function DevisPage() {
                           setDesignation(event.target.value)
                         }
                         placeholder="Ex. Rénovation, peinture, main-d'oêuvre..."
-                        className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition placeholder:text-[#9AA69E] focus:border-[#71947C] focus:ring-4 focus:ring-[#B8D0B7]/30"
+                        className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition placeholder:text-[#9AA69E] focus:border-[#71947C] focus:ring-4 focus:ring-[#94A3B8]/30"
                       />
                     </label>
 
                     <div className="mt-5 grid gap-5 sm:grid-cols-2">
                       <label className="block">
-                        <span className="mb-2 block text-sm font-semibold text-[#304D45]">
+                        <span className="mb-2 block text-sm font-semibold text-[#334155]">
                           Quantité{" "}
                           <span className="text-[#B96F4D]">*</span>
                         </span>
@@ -630,12 +630,12 @@ export default function DevisPage() {
                           onChange={(event) =>
                             setQuantite(event.target.value)
                           }
-                          className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#B8D0B7]/30"
+                          className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#94A3B8]/30"
                         />
                       </label>
 
                       <label className="block">
-                        <span className="mb-2 block text-sm font-semibold text-[#304D45]">
+                        <span className="mb-2 block text-sm font-semibold text-[#334155]">
                           Prix unitaire(€){" "}
                           <span className="text-[#B96F4D]">*</span>
                         </span>
@@ -649,18 +649,18 @@ export default function DevisPage() {
                             setPrixUnitaire(event.target.value)
                           }
                           placeholder="0,00"
-                          className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition placeholder:text-[#9AA69E] focus:border-[#71947C] focus:ring-4 focus:ring-[#B8D0B7]/30"
+                          className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition placeholder:text-[#9AA69E] focus:border-[#71947C] focus:ring-4 focus:ring-[#94A3B8]/30"
                         />
                       </label>
 
                       <label className="block">
-                        <span className="mb-2 block text-sm font-semibold text-[#304D45]">
+                        <span className="mb-2 block text-sm font-semibold text-[#334155]">
                           TVA <span className="text-[#B96F4D]">*</span>
                         </span>
                         <select
                           value={tauxTVA}
                           onChange={(e) => setTauxTVA(Number(e.target.value) as 0 | 5.5 | 10 | 20)}
-                          className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#B8D0B7]/30"
+                          className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#94A3B8]/30"
                         >
                           <option value={20}>20 % (taux normal)</option>
                           <option value={10}>10 % (taux intermédiaire)</option>
@@ -671,12 +671,12 @@ export default function DevisPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-4 rounded-2xl border border-[#DCE5DB] bg-[#F4F6F0] p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col gap-4 rounded-2xl border border-[#E2E8F0] bg-[#F4F5F7] p-5 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="text-sm font-medium text-[#687771]">
                         Récapitulatif
                       </p>
-                      <p className="mt-1 text-3xl font-bold tracking-tight text-[#173D3A]">
+                      <p className="mt-1 text-3xl font-bold tracking-tight text-[#0F172A]">
                         {euro(totalLigne * (1 + tauxTVA /100))}
                         <span className="ml-2 text-sm font-medium text-[#829087]">TTC</span>
                       </p>
@@ -688,13 +688,13 @@ export default function DevisPage() {
                       <button
                         type="button"
                         onClick={() => setFormOpen(false)}
-                        className="rounded-xl border border-[#D5DED4] bg-white px-4 py-3 text-sm font-semibold text-[#456057] transition hover:bg-[#F5F7F2]"
+                        className="rounded-xl border border-[#D5DED4] bg-white px-4 py-3 text-sm font-semibold text-[#456057] transition hover:bg-[#F8FAFC]"
                       >
                         Annuler
                       </button>
                       <button
                         type="submit"
-                        className="rounded-xl bg-[#173D3A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#24544D] focus:outline-none focus:ring-4 focus:ring-[#B8D0B7]/60"
+                        className="rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1E293B] focus:outline-none focus:ring-4 focus:ring-[#94A3B8]/60"
                       >
                         Enregistrer le devis
                       </button>
@@ -711,7 +711,7 @@ export default function DevisPage() {
           <div className="border-b border-[#E9ECE5] px-5 py-5 sm:px-7">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
-                <h2 className="text-xl font-bold text-[#173D3A]">
+                <h2 className="text-xl font-bold text-[#0F172A]">
                   Historique des devis
                 </h2>
                 <p className="mt-1 text-sm text-[#7A8980]">
@@ -719,7 +719,7 @@ export default function DevisPage() {
                 </p>
               </div>
 
-              <span className="inline-flex w-fit items-center gap-2 rounded-full bg-[#EEF3EC] px-3.5 py-2 text-sm font-semibold text-[#315D4E]">
+              <span className="inline-flex w-fit items-center gap-2 rounded-full bg-[#F1F5F9] px-3.5 py-2 text-sm font-semibold text-[#1E293B]">
                 <span className="h-2 w-2 rounded-full bg-[#71947C]" />
                 {charge ? devis.length : "..."} document(s)
               </span>
@@ -737,9 +737,9 @@ export default function DevisPage() {
                   type="search"
                   value={recherche}
                   onChange={(event) => setRecherche(event.target.value)}
-                  placeholder="Rechercher un numÃ©ro, un client, une prestation..."
+                  placeholder="Rechercher un numéro, un client, une prestation..."
                   aria-label="Rechercher un devis"
-                  className="min-h-12 w-full rounded-xl border border-[#E0E5DD] bg-[#FCFCFA] py-3 pl-11 pr-4 text-sm text-[#203B38] outline-none transition placeholder:text-[#9AA69E] focus:border-[#71947C] focus:bg-white focus:ring-4 focus:ring-[#B8D0B7]/25"
+                  className="min-h-12 w-full rounded-xl border border-[#E0E5DD] bg-[#FCFCFA] py-3 pl-11 pr-4 text-sm text-[#203B38] outline-none transition placeholder:text-[#9AA69E] focus:border-[#71947C] focus:bg-white focus:ring-4 focus:ring-[#94A3B8]/25"
                 />
               </div>
 
@@ -749,7 +749,7 @@ export default function DevisPage() {
                   setFiltreStatut(event.target.value as FiltreStatut)
                 }
                 aria-label="Filtrer les devis par statut"
-                className="min-h-12 rounded-xl border border-[#E0E5DD] bg-[#FCFCFA] px-4 py-3 text-sm font-medium text-[#40584F] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#B8D0B7]/25 lg:min-w-48"
+                className="min-h-12 rounded-xl border border-[#E0E5DD] bg-[#FCFCFA] px-4 py-3 text-sm font-medium text-[#40584F] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#94A3B8]/25 lg:min-w-48"
               >
                 <option value="Tous">Tous les statuts</option>
                 <option value="Brouillon">Brouillon</option>
@@ -769,10 +769,10 @@ export default function DevisPage() {
               </div>
             ) : devis.length === 0 ? (
               <div className="flex flex-col items-center px-4 py-14 text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EEF3EC] text-3xl text-[#315D4E]">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F1F5F9] text-3xl text-[#1E293B]">
                   ▤
                 </div>
-                <h3 className="mt-5 text-lg font-bold text-[#173D3A]">
+                <h3 className="mt-5 text-lg font-bold text-[#0F172A]">
                   Aucun devis pour le moment
                 </h3>
                 <p className="mt-2 max-w-sm text-sm leading-6 text-[#7A8980]">
@@ -782,14 +782,14 @@ export default function DevisPage() {
                 <button
                   type="button"
                   onClick={() => setFormOpen(true)}
-                  className="mt-5 rounded-xl bg-[#173D3A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#24544D]"
+                  className="mt-5 rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1E293B]"
                 >
                   + Créer mon premier devis
                 </button>
               </div>
             ) : devisFiltres.length === 0 ? (
               <div className="py-12 text-center">
-                <p className="font-semibold text-[#304D45]">
+                <p className="font-semibold text-[#334155]">
                   Aucun résultat trouvé
                 </p>
                 <p className="mt-2 text-sm text-[#829087]">
@@ -801,7 +801,7 @@ export default function DevisPage() {
                     setRecherche("");
                     setFiltreStatut("Tous");
                   }}
-                  className="mt-4 text-sm font-semibold text-[#315D4E] underline underline-offset-4 hover:text-[#173D3A]"
+                  className="mt-4 text-sm font-semibold text-[#1E293B] underline underline-offset-4 hover:text-[#0F172A]"
                 >
                   Effacer les filtres
                 </button>
@@ -819,7 +819,7 @@ export default function DevisPage() {
                       <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-md bg-[#F0F3ED] px-2.5 py-1 font-mono text-xs font-bold text-[#315D4E]">
+                            <span className="rounded-md bg-[#F0F3ED] px-2.5 py-1 font-mono text-xs font-bold text-[#1E293B]">
                               {item.numero}
                             </span>
 
@@ -881,7 +881,7 @@ export default function DevisPage() {
                             <p className="text-xs font-medium text-[#829087]">
                               Montant du devis
                             </p>
-                            <p className="mt-1 text-2xl font-bold tracking-tight text-[#173D3A]">
+                            <p className="mt-1 text-2xl font-bold tracking-tight text-[#0F172A]">
                               {euro(total)}
                             </p>
                           </div>
@@ -899,7 +899,7 @@ export default function DevisPage() {
                                   event.target.value as StatutDevis
                                 )
                               }
-                              className="min-h-10 w-full rounded-lg border border-[#DCE3DA] bg-[#FCFCFA] px-3 py-2 text-sm font-medium text-[#304D45] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#B8D0B7]/25"
+                              className="min-h-10 w-full rounded-lg border border-[#DCE3DA] bg-[#FCFCFA] px-3 py-2 text-sm font-medium text-[#334155] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#94A3B8]/25"
                             >
                               <option value="Brouillon">Brouillon</option>
                               <option value="Envoyé">Envoyé</option>
@@ -926,14 +926,14 @@ export default function DevisPage() {
                             </button>
                             <button
                               onClick={() => void envoyerParEmail(item)}
-                              className="rounded-lg border border-[#DCE5DB] bg-white px-3 py-1.5 text-xs font-medium text-[#304D45] hover:bg-[#EBF0E8]"
+                              className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#334155] hover:bg-[#F1F5F9]"
                               >
                                ✉️ Envoyer
                               </button>
                               {(item.statut === "Brouillon" || item.statut === "Envoyé") &&(
                                 <button
                                   onClick={() => copierLienSignature(item)}
-                                  className="rounded-lg border border-[#DCE5DB] bg-white px-3 py-1.5 text-xs font-medium text-[#304D45] hover:bg-[#EBF0E8]" 
+                                  className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#334155] hover:bg-[#F1F5F9]" 
                                   title="Copier le lien de signature"
                                 >
                                   🔗 Lien de signature
@@ -964,7 +964,7 @@ export default function DevisPage() {
         </section>
 
         <p className="mt-5 text-center text-xs leading-5 text-[#8A968D]">
-          ChantierFlow. Gestion commerciale simplifiée
+          Enit. Gestion commerciale simplifiée
         </p>
       </div>
     </div>

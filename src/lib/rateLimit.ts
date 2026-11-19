@@ -1,12 +1,12 @@
 const store = new Map<string, { count: number; reset: number }>();
  
 /**
- * Vérifie si une clé dépasse la limite donnée sur la fenêtre en ms.
- * Retourne true si la requête est autorisée, false si elle est bloquée.
+ * VÃ©rifie si une clÃ© dÃ©passe la limite donnÃ©e sur la fenÃªtre en ms.
+ * Retourne true si la requÃªte est autorisÃ©e, false si elle est bloquÃ©e.
  *
  * Usage dans une route API :
  *   const autorisee = rateLimit(`stripe-checkout:${userId}`, 5, 60_000);
- *   if (!autorisee) return jsonError("Trop de requêtes.", 429);
+ *   if (!autorisee) return jsonError("Trop de requÃªtes.", 429);
  */
 export function rateLimit(cle: string, limite: number, fenetreMs: number): boolean {
   const maintenant = Date.now();
@@ -24,7 +24,7 @@ export function rateLimit(cle: string, limite: number, fenetreMs: number): boole
   return true;
 }
  
-// Nettoyage périodique pour éviter les fuites mémoire (si serveur long-lived)
+// Nettoyage pÃ©riodique pour Ã©viter les fuites mÃ©moire (si serveur long-lived)
 if (typeof setInterval !== "undefined") {
   setInterval(() => {
     const maintenant = Date.now();

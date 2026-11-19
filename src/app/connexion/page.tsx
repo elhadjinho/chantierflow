@@ -43,7 +43,7 @@ export default function ConnexionPage() {
     <main className="auth-page">
       <section className="auth-card">
         <Link href="/" className="auth-brand">
-          ChantierFlow
+          Enit
         </Link>
 
         <h1>Bon retour</h1>

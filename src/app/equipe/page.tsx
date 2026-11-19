@@ -34,7 +34,7 @@ const ROLES_INVITABLES = [
 ];
 
 const COULEURS_ROLE: Record<string, string> = {
-  owner: "bg-[#173D3A] text-white",
+  owner: "bg-[#0F172A] text-white",
   admin: "bg-[#2D5F3F] text-white",
   manager: "bg-[#4A7C59] text-white",
   accountant: "bg-[#7B9E87] text-white",
@@ -69,7 +69,7 @@ export default function EquipePage() {
   const [envoi, setEnvoi] = useState(false);
   const [lienInvitation, setLienInvitation] = useState("");
 
-  // RÃ´le de l'utilisateur courant
+  // Rôle de l'utilisateur courant
   const [monRole, setMonRole] = useState("");
 
   useEffect(() => {
@@ -154,22 +154,22 @@ export default function EquipePage() {
     try {
       await appelApi(`/api/equipe/${membre.id}`, { method: "DELETE" });
       setMembres((anciens) => anciens.filter((m) => m.id !== membre.id));
-      setSucces("Membre retirÃ©.");
+      setSucces("Membre retiré.");
     } catch (error) {
       setErreur(error instanceof Error ? error.message : "Impossible de retirer ce membre.");
     }
   }
 
-  const inputClass = "w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#B8D0B7]/30";
+  const inputClass = "w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#94A3B8]/30";
 
   return (
-    <div className="min-h-screen bg-[#F4F6F0] p-4 sm:p-8">
+    <div className="min-h-screen bg-[#F4F5F7] p-4 sm:p-8">
       <div className="mx-auto max-w-3xl space-y-8">
 
-        {/* En-tÃªte */}
+        {/* En-tête */}
         <div>
-          <h1 className="text-2xl font-bold text-[#1A2E28]">Equipe</h1>
-          <p className="mt-1 text-sm text-[#5A6E65]">
+          <h1 className="text-2xl font-bold text-[#0F172A]">Equipe</h1>
+          <p className="mt-1 text-sm text-[#475569]">
             Gérez les membres de votre entreprise et leurs accès.
           </p>
         </div>
@@ -186,25 +186,25 @@ export default function EquipePage() {
           </div>
         )}
 
-        {/* Lien d'invitation gÃ©nÃ©rÃ© */}
+        {/* Lien d'invitation généré */}
         {lienInvitation && (
-          <div className="rounded-2xl border border-[#B8D0B7] bg-[#EBF0E8] p-5">
-            <p className="mb-2 text-sm font-semibold text-[#1A2E28]">
+          <div className="rounded-2xl border border-[#94A3B8] bg-[#F1F5F9] p-5">
+            <p className="mb-2 text-sm font-semibold text-[#0F172A]">
               Lien d'invitation (valable 7 jours)
             </p>
-            <p className="mb-3 break-all rounded-xl bg-white px-4 py-3 font-mono text-xs text-[#2C4A3E]">
+            <p className="mb-3 break-all rounded-xl bg-white px-4 py-3 font-mono text-xs text-[#1E293B]">
               {lienInvitation}
             </p>
             <button
-              onClick={() => { void navigator.clipboard.writeText(lienInvitation); setSucces("Lien copiÃ© !"); }}
-              className="rounded-xl bg-[#173D3A] px-5 py-2 text-sm font-semibold text-white hover:bg-[#24564D]"
+              onClick={() => { void navigator.clipboard.writeText(lienInvitation); setSucces("Lien copié !"); }}
+              className="rounded-xl bg-[#0F172A] px-5 py-2 text-sm font-semibold text-white hover:bg-[#24564D]"
             >
               Copier le lien
             </button>
-            <p className="mt-2 text-xs text-[#5A6E65]">
+            <p className="mt-2 text-xs text-[#475569]">
               Envoie ce lien par e-mail ou SMS à la personne que tu invites.
               Elle devra se connecter (ou créer un compte) avec l'adresse {" "}
-              <strong>{email || "indiquÃ©e"}</strong>.
+              <strong>{email || "indiquée"}</strong>.
             </p>
           </div>
         )}
@@ -212,12 +212,12 @@ export default function EquipePage() {
         {/* Formulaire invitation */}
         {peutGerer && (
           <section className="rounded-2xl border border-[#E6E8DF] bg-white p-6">
-            <h2 className="mb-4 text-base font-semibold text-[#1A2E28]">
+            <h2 className="mb-4 text-base font-semibold text-[#0F172A]">
               Inviter un membre
             </h2>
             <form onSubmit={inviter} className="flex flex-col gap-4 sm:flex-row sm:items-end">
               <div className="flex-1">
-                <label className="mb-2 block text-sm font-medium text-[#304D45]">
+                <label className="mb-2 block text-sm font-medium text-[#334155]">
                   Adresse e-mail
                 </label>
                 <input
@@ -230,7 +230,7 @@ export default function EquipePage() {
                 />
               </div>
               <div className="w-full sm:w-48">
-                <label className="mb-2 block text-sm font-medium text-[#304D45]">
+                <label className="mb-2 block text-sm font-medium text-[#334155]">
                   Role
                 </label>
                 <select
@@ -246,7 +246,7 @@ export default function EquipePage() {
               <button
                 type="submit"
                 disabled={envoi}
-                className="rounded-xl bg-[#173D3A] px-6 py-3 text-sm font-semibold text-white hover:bg-[#24564D] disabled:opacity-60"
+                className="rounded-xl bg-[#0F172A] px-6 py-3 text-sm font-semibold text-white hover:bg-[#24564D] disabled:opacity-60"
               >
                 {envoi ? "Envoiâ¦" : "Inviter â"}
               </button>
@@ -257,7 +257,7 @@ export default function EquipePage() {
         {/* Liste des membres */}
         <section className="rounded-2xl border border-[#E6E8DF] bg-white">
           <div className="border-b border-[#E6E8DF] px-6 py-4">
-            <h2 className="text-base font-semibold text-[#1A2E28]">
+            <h2 className="text-base font-semibold text-[#0F172A]">
               Membres ({membres.length})
             </h2>
           </div>
@@ -271,13 +271,13 @@ export default function EquipePage() {
               {membres.map((m) => (
                 <li key={m.id} className="flex items-center gap-4 px-6 py-4">
                   {/* Avatar */}
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#D4E5D0] text-sm font-bold text-[#2C4A3E]">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#D4E5D0] text-sm font-bold text-[#1E293B]">
                     {initiales(m.fullName)}
                   </div>
 
                   {/* Infos */}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-[#1A2E28]">
+                    <p className="truncate text-sm font-semibold text-[#0F172A]">
                       {m.fullName ?? "Nom inconnu"}
                       {m.isCurrentUser && (
                         <span className="ml-2 text-xs font-normal text-[#687771]">(vous)</span>
@@ -314,9 +314,9 @@ export default function EquipePage() {
           )}
         </section>
 
-        {/* Explication des rÃ´les */}
+        {/* Explication des rôles */}
         <section className="rounded-2xl border border-[#E6E8DF] bg-white p-6">
-          <h2 className="mb-4 text-base font-semibold text-[#1A2E28]">RÃ´les et permissions</h2>
+          <h2 className="mb-4 text-base font-semibold text-[#0F172A]">Rôles et permissions</h2>
           <div className="space-y-3 text-sm">
             {[
               { role: "Propriétaire", desc: "Accès total. Peut supprimer l'entreprise." },
@@ -326,8 +326,8 @@ export default function EquipePage() {
               { role: "Collaborateur", desc: "Crée et modifie clients, chantiers, devis, dépenses et stocks." },
             ].map((item) => (
               <div key={item.role} className="flex gap-3">
-                <span className="w-28 shrink-0 font-medium text-[#2C4A3E]">{item.role}</span>
-                <span className="text-[#5A6E65]">{item.desc}</span>
+                <span className="w-28 shrink-0 font-medium text-[#1E293B]">{item.role}</span>
+                <span className="text-[#475569]">{item.desc}</span>
               </div>
             ))}
           </div>

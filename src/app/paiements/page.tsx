@@ -46,7 +46,7 @@ type FactureAvecSolde = Facture & {
   reste: number;
 };
 
-const EVENEMENT_MAJ = "chantierflow-data-updated";
+const EVENEMENT_MAJ = "enit-data-updated";
 
 async function appelApi<T>(url: string, init?: RequestInit): Promise<T> {
   const reponse = await fetch(url, {
@@ -192,7 +192,7 @@ function normaliserPaiement(
 }
 
 const inputClass =
-  "mt-2 w-full rounded-xl border border-[#dce5df] bg-white px-4 py-3 text-sm text-[#173d3a] outline-none transition placeholder:text-[#98a8a0] focus:border-[#477c69] focus:ring-4 focus:ring-[#477c69]/10";
+  "mt-2 w-full rounded-xl border border-[#dce5df] bg-white px-4 py-3 text-sm text-[#0f172a] outline-none transition placeholder:text-[#98a8a0] focus:border-[#477c69] focus:ring-4 focus:ring-[#477c69]/10";
 
 const labelClass = "block text-sm font-semibold text-[#344f48]";
 
@@ -479,7 +479,7 @@ export default function PaiementsPage() {
 
   if (!charge) {
     return (
-      <main className="min-h-[60vh] bg-[#f7f5ef] p-6 text-[#173d3a] sm:p-10">
+      <main className="min-h-[60vh] bg-[#f7f5ef] p-6 text-[#0f172a] sm:p-10">
         <div className="mx-auto max-w-7xl animate-pulse space-y-5">
           <div className="h-8 w-64 rounded-lg bg-[#e4e9e1]" />
           <div className="h-4 w-96 max-w-full rounded bg-[#e4e9e1]" />
@@ -494,7 +494,7 @@ export default function PaiementsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f7f5ef] px-4 py-7 text-[#173d3a] sm:px-7 sm:py-9 lg:px-10">
+    <main className="min-h-screen bg-[#f7f5ef] px-4 py-7 text-[#0f172a] sm:px-7 sm:py-9 lg:px-10">
       <div className="mx-auto max-w-7xl space-y-8">
         {/* En-tête */}
         <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
@@ -504,7 +504,7 @@ export default function PaiementsPage() {
               GESTION FINANCIÈRE
             </div>
 
-            <h1 className="text-3xl font-bold tracking-tight text-[#173d3a] sm:text-4xl">
+            <h1 className="text-3xl font-bold tracking-tight text-[#0f172a] sm:text-4xl">
               Paiements
             </h1>
 
@@ -556,7 +556,7 @@ export default function PaiementsPage() {
                 <p className="text-sm font-medium text-[#708078]">
                   Total facturé
                 </p>
-                <p className="mt-3 text-2xl font-bold tracking-tight text-[#173d3a] sm:text-3xl">
+                <p className="mt-3 text-2xl font-bold tracking-tight text-[#0f172a] sm:text-3xl">
                   {euros(totalFacture)}
                 </p>
                 <p className="mt-2 text-xs text-[#87948d]">
@@ -626,11 +626,11 @@ export default function PaiementsPage() {
         <section className="overflow-hidden rounded-2xl border border-[#e2e8e0] bg-white shadow-[0_4px_18px_rgba(23,61,58,0.04)]">
           <div className="flex flex-col gap-3 border-b border-[#e9eee7] px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#173d3a] text-lg text-white">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#0f172a] text-lg text-white">
                 +
               </div>
               <div>
-                <h2 className="text-lg font-bold text-[#173d3a]">
+                <h2 className="text-lg font-bold text-[#0f172a]">
                   Enregistrer un paiement
                 </h2>
                 <p className="mt-1 text-sm text-[#819087]">
@@ -650,7 +650,7 @@ export default function PaiementsPage() {
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e8efe5] text-xl text-[#477c69]">
                   ▤
                 </div>
-                <h3 className="mt-4 font-bold text-[#173d3a]">
+                <h3 className="mt-4 font-bold text-[#0f172a]">
                   Aucune facture disponible
                 </h3>
                 <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#708078]">
@@ -659,7 +659,7 @@ export default function PaiementsPage() {
                 </p>
                 <a
                   href="/devis"
-                  className="mt-5 inline-flex items-center justify-center rounded-xl bg-[#173d3a] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#24544d]"
+                  className="mt-5 inline-flex items-center justify-center rounded-xl bg-[#0f172a] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#24544d]"
                 >
                   Accéder aux devis
                 </a>
@@ -795,7 +795,7 @@ export default function PaiementsPage() {
                     type="button"
                     onClick={enregistrerPaiement}
                     disabled={enregistrement}
-                    className="w-full rounded-xl bg-[#173d3a] px-5 py-3.5 disabled:cursor-not-allowed disabled:opacity-60 text-sm font-bold text-white shadow-sm transition hover:bg-[#24544d] focus:outline-none focus:ring-4 focus:ring-[#477c69]/20"
+                    className="w-full rounded-xl bg-[#0f172a] px-5 py-3.5 disabled:cursor-not-allowed disabled:opacity-60 text-sm font-bold text-white shadow-sm transition hover:bg-[#24544d] focus:outline-none focus:ring-4 focus:ring-[#477c69]/20"
                   >
                     Enregistrer le paiement →
                   </button>
@@ -809,7 +809,7 @@ export default function PaiementsPage() {
         <section className="overflow-hidden rounded-2xl border border-[#e2e8e0] bg-white shadow-[0_4px_18px_rgba(23,61,58,0.04)]">
           <div className="flex flex-col gap-2 border-b border-[#e9eee7] px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
             <div>
-              <h2 className="text-lg font-bold text-[#173d3a]">
+              <h2 className="text-lg font-bold text-[#0f172a]">
                 Situation des factures
               </h2>
               <p className="mt-1 text-sm text-[#819087]">
@@ -865,7 +865,7 @@ export default function PaiementsPage() {
                             {dateLisible(facture.date)}
                           </p>
                         </td>
-                        <td className="px-5 py-4 font-semibold text-[#173d3a]">
+                        <td className="px-5 py-4 font-semibold text-[#0f172a]">
                           {euros(facture.montant)}
                         </td>
                         <td className="px-5 py-4 font-semibold text-[#287247]">
@@ -908,7 +908,7 @@ export default function PaiementsPage() {
           <div className="border-b border-[#e9eee7] px-5 py-5 sm:px-7">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="text-lg font-bold text-[#173d3a]">
+                <h2 className="text-lg font-bold text-[#0f172a]">
                   Historique des paiements
                 </h2>
                 <p className="mt-1 text-sm text-[#819087]">
@@ -934,7 +934,7 @@ export default function PaiementsPage() {
                   onChange={(event) => setRecherche(event.target.value)}
                   placeholder="Rechercher une facture, un client, une référence..."
                   aria-label="Rechercher un paiement"
-                  className="w-full rounded-xl border border-[#dce5df] bg-[#fbfcf9] py-3 pl-10 pr-4 text-sm text-[#173d3a] outline-none transition placeholder:text-[#98a8a0] focus:border-[#477c69] focus:ring-4 focus:ring-[#477c69]/10"
+                  className="w-full rounded-xl border border-[#dce5df] bg-[#fbfcf9] py-3 pl-10 pr-4 text-sm text-[#0f172a] outline-none transition placeholder:text-[#98a8a0] focus:border-[#477c69] focus:ring-4 focus:ring-[#477c69]/10"
                 />
               </div>
 
@@ -959,7 +959,7 @@ export default function PaiementsPage() {
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#edf3eb] text-2xl text-[#477c69]">
                 ↗
               </div>
-              <h3 className="mt-4 font-bold text-[#173d3a]">
+              <h3 className="mt-4 font-bold text-[#0f172a]">
                 Aucun paiement à afficher
               </h3>
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#819087]">
@@ -1033,7 +1033,7 @@ export default function PaiementsPage() {
               <p className="text-xs text-[#819087]">
                 Affichage de {paiementsFiltres.length} paiement(s)
               </p>
-              <p className="text-sm font-semibold text-[#173d3a]">
+              <p className="text-sm font-semibold text-[#0f172a]">
                 Total affiché :{" "}
                 <span className="text-[#287247]">
                   {euros(
@@ -1049,7 +1049,7 @@ export default function PaiementsPage() {
         </section>
 
         <footer className="pb-3 text-center text-xs text-[#98a39b]">
-          ChantierFlow · Gestion des encaissements
+          Enit · Gestion des encaissements
         </footer>
       </div>
     </main>

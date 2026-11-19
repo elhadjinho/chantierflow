@@ -48,12 +48,12 @@ export async function POST(request: NextRequest) {
     .eq("id", ctx.organizationId)
     .single();
 
-  const lien = `${process.env.NEXT_PUBLIC_APP_URL ?? "https://chantierflow.fr"}/rejoindre?token=${inv.token as string}`;
+  const lien = `${process.env.NEXT_PUBLIC_APP_URL ?? "https://enit.fr"}/rejoindre?token=${inv.token as string}`;
 
   try {
     await envoyerEmail({
       destinataire: inv.email as string,
-      sujet: `Invitation à rejoindre ${(org?.name as string) ?? "une entreprise"} sur ChantierFlow`,
+      sujet: `Invitation à rejoindre ${(org?.name as string) ?? "une entreprise"} sur Enit`,
       html: htmlInvitation({
         nomEntreprise: (org?.name as string) ?? "votre entreprise",
         role: inv.role as string,

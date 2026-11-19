@@ -230,6 +230,40 @@ export default function RapportsPage() {
       setExportEnCours(false);
     }
   }
+  const [excelEnCours, setExcelEnCours] = useState(false);
+
+  async function exporterExcel(annee: number) {
+    if (excelEnCours) return;
+      setExcelEnCours(true);
+
+    try {
+      const reponse = await fetch(`/api/export/excel?annee=${annee}`, {
+        cache: "no-store",
+      });
+
+      if (!reponse.ok) {
+        const json = await reponse.json() as { error?: string };
+        throw new Error(json.error ?? "Erreur d'export.");
+      }
+
+      const blob = await reponse.blob();
+      const nomFichier =
+        reponse.headers
+          .get("Content-Disposition")
+          ?.match(/filename="([^"]+)"/)?.[1] ?? `Enit-${annee}.xlsx`;
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = nomFichier;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Erreur d'export Excel.");
+    } finally {
+      setExcelEnCours(false);
+    }
+  }
 
   const debutPeriode = useMemo(() => {
     if (!dateReference) return null;
@@ -456,7 +490,7 @@ export default function RapportsPage() {
     const lien = document.createElement("a");
 
     lien.href = url;
-    lien.download = "chantierflow-rapport-financier.csv";
+    lien.download = "enit-rapport-financier.csv";
     lien.click();
 
     URL.revokeObjectURL(url);
@@ -464,7 +498,7 @@ export default function RapportsPage() {
 
   if (!charge) {
     return (
-      <main className="min-h-screen bg-[#F7F5EF] p-8 text-[#173D3A]">
+      <main className="min-h-screen bg-[#F7F5EF] p-8 text-[#0F172A]">
         Chargement des rapports...
       </main>
     );
@@ -479,7 +513,7 @@ export default function RapportsPage() {
               Pilotage de l'activité
             </p>
 
-            <h1 className="text-3xl font-bold tracking-tight text-[#173D3A]">
+            <h1 className="text-3xl font-bold tracking-tight text-[#0F172A]">
               Rapports & analyses
             </h1>
 
@@ -501,7 +535,7 @@ export default function RapportsPage() {
               onClick={() => setOnglet("finances")}
               className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${
                 onglet === "finances"
-                  ? "bg-[#173D3A] text-white"
+                  ? "bg-[#0F172A] text-white"
                   : "border border-[#deded5] bg-white text-[#52675d]"
               }`}
             >
@@ -512,7 +546,7 @@ export default function RapportsPage() {
               onClick={() => setOnglet("chantiers")}
               className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${
                 onglet === "chantiers"
-                  ? "bg-[#173D3A] text-white"
+                  ? "bg-[#0F172A] text-white"
                   : "border border-[#deded5] bg-white text-[#52675d]"
               }`}
             >
@@ -521,9 +555,16 @@ export default function RapportsPage() {
             <button
               onClick={() => void exporterFEC(anneeSelectionnee)}
               disabled={exportEnCours}
-              className="flex items-center gap-2 rounded-xl border border-[#DCE3DA] bg-white px-4 py-2.5 text-sm font-semibold text-[#304D45] hover:bg-[#EBF0E8] disabled:opacity-60"
+              className="flex items-center gap-2 rounded-xl border border-[#DCE3DA] bg-white px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#F1F5F9] disabled:opacity-60"
               >
                 {exportEnCours ? "Export...":"📊 Export FEC" }
+              </button>
+              <button
+                onClick={() => void exporterExcel(anneeSelectionnee)}
+                disabled={excelEnCours}
+                className="flex items-center gap-2 rounded-xl border border-[#DCE3DA] bg-white px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#F1F5F9] disabled:opacity-60"
+              >
+                {excelEnCours ? "Export?" : "?? Export Excel"}
               </button>
           </div>
 
@@ -549,11 +590,11 @@ export default function RapportsPage() {
               <div className={carte}>
                 <div className="flex items-center justify-between">
                   <p className="text-sm text-[#718078]">Total facturé</p>
-                  <span className="rounded-lg bg-[#edf2eb] px-2 py-1 text-[#315b4e]">
+                  <span className="rounded-lg bg-[#F1F5F9] px-2 py-1 text-[#315b4e]">
                     ▤
                   </span>
                 </div>
-                <p className="mt-4 text-2xl font-bold text-[#173D3A]">
+                <p className="mt-4 text-2xl font-bold text-[#0F172A]">
                   {euros(statistiques.totalFactures)}
                 </p>
                 <p className="mt-2 text-xs text-[#8a958e]">
@@ -620,7 +661,7 @@ export default function RapportsPage() {
               <div className={carte}>
                 <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="text-lg font-bold text-[#173D3A]">
+                    <h2 className="text-lg font-bold text-[#0F172A]">
                       Évolution financière
                     </h2>
                     <p className="mt-1 text-sm text-[#819087]">
@@ -693,7 +734,7 @@ export default function RapportsPage() {
               </div>
 
               <div className={carte}>
-                <h2 className="text-lg font-bold text-[#173D3A]">
+                <h2 className="text-lg font-bold text-[#0F172A]">
                   Situation des factures
                 </h2>
                 <p className="mt-1 text-sm text-[#819087]">
@@ -795,7 +836,7 @@ export default function RapportsPage() {
 
             <section className="grid gap-6 xl:grid-cols-2">
               <div className={carte}>
-                <h2 className="text-lg font-bold text-[#173D3A]">
+                <h2 className="text-lg font-bold text-[#0F172A]">
                   Dépenses par catégorie
                 </h2>
                 <p className="mt-1 text-sm text-[#819087]">
@@ -843,7 +884,7 @@ export default function RapportsPage() {
               </div>
 
               <div className={carte}>
-                <h2 className="text-lg font-bold text-[#173D3A]">
+                <h2 className="text-lg font-bold text-[#0F172A]">
                   Résultat de la période
                 </h2>
                 <p className="mt-1 text-sm text-[#819087]">
@@ -892,14 +933,14 @@ export default function RapportsPage() {
             <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               <div className={carte}>
                 <p className="text-sm text-[#718078]">Chantiers enregistrés</p>
-                <p className="mt-3 text-3xl font-bold text-[#173D3A]">
+                <p className="mt-3 text-3xl font-bold text-[#0F172A]">
                   {statistiques.nombreChantiers}
                 </p>
               </div>
 
               <div className={carte}>
                 <p className="text-sm text-[#718078]">Budget global</p>
-                <p className="mt-3 text-2xl font-bold text-[#173D3A]">
+                <p className="mt-3 text-2xl font-bold text-[#0F172A]">
                   {euros(statistiques.budgetTotal)}
                 </p>
               </div>
@@ -916,7 +957,7 @@ export default function RapportsPage() {
 
             <section className={carte}>
               <div className="mb-5">
-                <h2 className="text-lg font-bold text-[#173D3A]">
+                <h2 className="text-lg font-bold text-[#0F172A]">
                   Budget et dépenses par chantier
                 </h2>
                 <p className="mt-1 text-sm text-[#819087]">

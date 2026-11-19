@@ -3,7 +3,9 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Pages accessibles sans être connecté.
 
-const ROUTES_PUBLIQUES = ["/connexion", "/inscription", "/auth", "/rejoindre", "/signer"];
+const ROUTES_PUBLIQUES = ["/connexion", "/inscription", "/auth", "/rejoindre", "/signer", "/client",
+  "/mentions-legales", "/confidentialite", "/cgv", 
+];
 
 function estPublique(pathname: string) {
   return ROUTES_PUBLIQUES.some(
@@ -15,7 +17,7 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
   if (!supabaseUrl || !supabaseKey) {
     throw new Error(

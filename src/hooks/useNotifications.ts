@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 
 export type Notification = {
     id: string;
-    type: "facture_en_retard" | "devis_expire" | "stock_bas" | "paiement_reçu" | "limite_plan";
+    type: "facture_en_retard" | "devis_expire" | "stock_bas" | "paiement_reÃ§u" | "limite_plan";
     titre: string;
     message: string;
     lu: boolean;

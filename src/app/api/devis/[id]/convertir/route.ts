@@ -1,4 +1,4 @@
-// Convertit un devis accepté en facture en un clic
+// Convertit un devis acceptÃ© en facture en un clic
  
 import { NextResponse, type NextRequest } from "next/server";
 import {
@@ -21,14 +21,14 @@ export async function POST(
   if (isResponse(ctx)) return ctx.response;
  
   if (ctx.role === "accountant") {
-    return jsonError("Votre rôle ne permet pas de créer une facture.", 403);
+    return jsonError("Votre rÃ´le ne permet pas de crÃ©er une facture.", 403);
   }
  
-  // Vérifie la limite factures
+  // VÃ©rifie la limite factures
   const limite = await verifierLimite(ctx.supabase, ctx.organizationId, "factures");
   if (limite) return limite;
  
-  // Récupère le devis
+  // RÃ©cupÃ¨re le devis
   const { data: devis, error: devisError } = await ctx.supabase
     .from("devis")
     .select(DEVIS_SELECT)
@@ -41,26 +41,26 @@ export async function POST(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const d = devis as any;
  
-  if (!["Accepté", "Envoyé"].includes(d.statut)) {
+  if (!["AcceptÃ©", "EnvoyÃ©"].includes(d.statut)) {
     return jsonError(
-      "Seul un devis accepté ou envoyé peut être converti en facture.",
+      "Seul un devis acceptÃ© ou envoyÃ© peut Ãªtre converti en facture.",
       400
     );
   }
  
-  // Génère le numéro de facture
+  // GÃ©nÃ¨re le numÃ©ro de facture
   const { data: numero, error: numError } = await ctx.supabase.rpc(
     "next_document_number",
     { p_org: ctx.organizationId, p_kind: "FAC" }
   );
  
   if (numError || typeof numero !== "string") {
-    return jsonError("Impossible de générer le numéro de facture.", 500);
+    return jsonError("Impossible de gÃ©nÃ©rer le numÃ©ro de facture.", 500);
   }
  
   const aujd = new Date().toISOString().split("T")[0];
  
-  // Crée la facture à partir du devis
+  // CrÃ©e la facture Ã  partir du devis
   const { data: facture, error: factureError } = await ctx.supabase
     .from("factures")
     .insert({
@@ -71,7 +71,7 @@ export async function POST(
       chantier_id: d.chantier_id ?? null,
       chantier_nom: d.chantier_nom ?? "",
       date: aujd,
-      statut: "À payer",
+      statut: "Ã€ payer",
       lignes: d.lignes,
       notes: d.notes ?? "",
     })
@@ -79,14 +79,14 @@ export async function POST(
     .single();
  
   if (factureError || !facture) {
-    console.error("Erreur création facture depuis devis :", factureError?.code);
-    return jsonError("Impossible de créer la facture.", 500);
+    console.error("Erreur crÃ©ation facture depuis devis :", factureError?.code);
+    return jsonError("Impossible de crÃ©er la facture.", 500);
   }
  
-  // Marque le devis comme facturé
+  // Marque le devis comme facturÃ©
   await ctx.supabase
     .from("devis")
-    .update({ statut: "Facturé" })
+    .update({ statut: "FacturÃ©" })
     .eq("id", id);
  
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

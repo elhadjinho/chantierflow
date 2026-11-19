@@ -93,7 +93,7 @@ const FORMULAIRE_INITIAL: Formulaire = {
 };
 
 const inputClass =
-  "mt-1.5 w-full rounded-xl border border-[#DDE3DA] bg-white px-3.5 py-3 text-sm text-[#203B36] outline-none transition placeholder:text-[#9AA29B] focus:border-[#56866B] focus:ring-2 focus:ring-[#B8D0B7]/40";
+  "mt-1.5 w-full rounded-xl border border-[#DDE3DA] bg-white px-3.5 py-3 text-sm text-[#203B36] outline-none transition placeholder:text-[#9AA29B] focus:border-[#56866B] focus:ring-2 focus:ring-[#94A3B8]/40";
 
 function euros(valeur: number) {
   return Number(valeur || 0).toLocaleString("fr-FR", {
@@ -467,9 +467,9 @@ export default function DepensesPage() {
 
   return (
     <div className="space-y-8">
-      <section className="flex flex-col justify-between gap-5 rounded-3xl bg-[#173D3A] p-6 text-white sm:p-8 lg:flex-row lg:items-center">
+      <section className="flex flex-col justify-between gap-5 rounded-3xl bg-[#0F172A] p-6 text-white sm:p-8 lg:flex-row lg:items-center">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#B8D0B7]">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#94A3B8]">
             Gestion financière
           </p>
           <h1 className="mt-3 text-3xl font-bold sm:text-4xl">
@@ -485,7 +485,7 @@ export default function DepensesPage() {
           type="button"
           onClick={ouvrirAjout}
           disabled={chantiers.length === 0}
-          className="rounded-xl bg-[#B8D0B7] px-5 py-3 text-sm font-bold text-[#173D3A] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-xl bg-[#94A3B8] px-5 py-3 text-sm font-bold text-[#0F172A] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
         >
           + Nouvelle dépense
         </button>
@@ -510,7 +510,7 @@ export default function DepensesPage() {
           </p>
           <a
             href="/chantiers"
-            className="mt-4 inline-flex rounded-xl bg-[#173D3A] px-4 py-2.5 text-sm font-semibold text-white"
+            className="mt-4 inline-flex rounded-xl bg-[#0F172A] px-4 py-2.5 text-sm font-semibold text-white"
           >
             Accéder aux chantiers →
           </a>
@@ -761,7 +761,7 @@ export default function DepensesPage() {
               <button
                 type="submit"
                 disabled={enregistrement}
-                className="rounded-xl bg-[#173D3A] px-5 py-3 text-sm font-bold text-white hover:bg-[#24554C] disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-bold text-white hover:bg-[#24554C] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {enregistrement
                   ? "Enregistrement..."

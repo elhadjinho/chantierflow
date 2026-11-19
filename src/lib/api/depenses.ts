@@ -11,8 +11,8 @@ export const CATEGORIES_DEPENSE = [
 
 export const TAUX_TVA_AUTORISES = [0, 5.5, 10, 20] as const;
 
-// Pas de jointure ici : on rÃ©cupÃ¨re les noms de chantiers sÃ©parÃ©ment
-// pour Ã©viter les ambiguÃ¯tÃ©s possibles entre les relations SQL.
+// Pas de jointure ici : on récupère les noms de chantiers séparément
+// pour éviter les ambiguïtés possibles entre les relations SQL.
 export const DEPENSE_SELECT =
   "id, organization_id, chantier_id, description, categorie, fournisseur, montant, montant_ht, taux_tva, montant_tva, montant_ttc, date, reference";
 
@@ -40,7 +40,7 @@ export function toDepense(row: DepenseRow, chantierNom = "Chantier inconnu") {
     description: row.description,
     categorie: row.categorie,
     fournisseur: row.fournisseur ?? "",
-    // montant reste le TTC pour prÃ©server les anciens calculs.
+    // montant reste le TTC pour préserver les anciens calculs.
     montant: Number(row.montant_ttc ?? row.montant) || 0,
     montantHt: Number(row.montant_ht) || 0,
     tauxTva: Number(row.taux_tva) || 0,
@@ -75,14 +75,14 @@ export function parseDepenseBody(
   body: Record<string, unknown>,
   partial: boolean,
 ): ParseResult {
-  // Cette route crÃ©e une dÃ©pense complÃ¨te. Le mode partial est conservÃ©
-  // pour compatibilitÃ© avec les Ã©ventuelles routes de modification.
+  // Cette route crée une dépense complète. Le mode partial est conservé
+  // pour compatibilité avec les éventuelles routes de modification.
   if (partial) {
     return { error: "La modification partielle n'est pas prise en charge ici." };
   }
 
   if (!isUuid(body.chantierId)) {
-    return { error: "SÃ©lectionne un chantier valide." };
+    return { error: "Sélectionne un chantier valide." };
   }
 
   const description =
@@ -90,7 +90,7 @@ export function parseDepenseBody(
 
   if (description.length < 1 || description.length > 500) {
     return {
-      error: "La description est obligatoire (500 caractÃ¨res maximum).",
+      error: "La description est obligatoire (500 caractères maximum).",
     };
   }
 
@@ -105,7 +105,7 @@ export function parseDepenseBody(
     montantHt <= 0 ||
     montantHt > 100_000_000
   ) {
-    return { error: "Le montant HT doit Ãªtre un nombre supÃ©rieur Ã  zÃ©ro." };
+    return { error: "Le montant HT doit être un nombre supérieur Ã  zéro." };
   }
 
   const tauxBrut = body.tauxTva ?? body.taux_tva ?? 20;
@@ -119,7 +119,7 @@ export function parseDepenseBody(
       tauxTva as (typeof TAUX_TVA_AUTORISES)[number],
     )
   ) {
-    return { error: "Le taux de TVA doit Ãªtre 0, 5,5, 10 ou 20 %." };
+    return { error: "Le taux de TVA doit être 0, 5,5, 10 ou 20 %." };
   }
 
   const montantHtArrondi = Math.round(montantHt * 100) / 100;
@@ -128,7 +128,7 @@ export function parseDepenseBody(
 
   const date = body.date;
   if (typeof date !== "string" || !DATE_RE.test(date)) {
-    return { error: "La date de la dÃ©pense est obligatoire." };
+    return { error: "La date de la dépense est obligatoire." };
   }
 
   const categorie =
@@ -138,7 +138,7 @@ export function parseDepenseBody(
     typeof categorie !== "string" ||
     !(CATEGORIES_DEPENSE as readonly string[]).includes(categorie)
   ) {
-    return { error: "CatÃ©gorie invalide." };
+    return { error: "Catégorie invalide." };
   }
 
   const fournisseur = optionalText(body.fournisseur, 200);

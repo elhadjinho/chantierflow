@@ -83,7 +83,7 @@ const PARAMETRES_PAR_DEFAUT: ParametresEntreprise = {
   numeroTVA: "",
   devise: "EUR",
   formatDate: "DD/MM/YYYY",
-  couleur: "#173D3A",
+  couleur: "#0F172A",
   banque: "",
   iban: "",
   bic: "",
@@ -106,7 +106,7 @@ const PARAMETRES_PAR_DEFAUT: ParametresEntreprise = {
 
 
 const COULEURS = [
-  { nom: "Vert fonçé", valeur: "#173D3A" },
+  { nom: "Noir premium", valeur: "#0F172A" },
   { nom: "Vert sauge", valeur: "#64866D" },
   { nom: "Bleu professionnel", valeur: "#315A81" },
   { nom: "Terracotta", valeur: "#C77B51" },
@@ -186,7 +186,7 @@ function Zone({
   return (
     <section className="rounded-2xl border border-[#E8E7DF] bg-white p-5 shadow-sm sm:p-7">
       <div className="mb-6 border-b border-[#F0EFE9] pb-5">
-        <h2 className="text-lg font-semibold text-[#173D3A]">{titre}</h2>
+        <h2 className="text-lg font-semibold text-[#0F172A]">{titre}</h2>
         <p className="mt-1 text-sm text-[#858A84]">{description}</p>
       </div>
       {children}
@@ -205,7 +205,7 @@ export default function ParametresPage() {
   const [erreur, setErreur] = useState("");
   const [enregistrement, setEnregistrement] = useState(false);
 
-  // Chargement des paramÃ¨tres depuis l'API (Supabase).
+  // Chargement des paramètres depuis l'API (Supabase).
   useEffect(() => {
     let actif = true;
 
@@ -292,7 +292,7 @@ export default function ParametresPage() {
     try {
       await appelApi("/api/parametres", { method: "DELETE" });
       setForm(PARAMETRES_PAR_DEFAUT);
-      setMessage("Les paramètres ont été réinitialisÃ©s.");
+      setMessage("Les paramètres ont été réinitialisés.");
       setErreur("");
     } catch (error) {
       console.error("Erreur lors de la réinitialisation :", error);
@@ -356,19 +356,19 @@ export default function ParametresPage() {
   return (
     <main className="min-h-screen bg-[#F7F5EF] px-4 py-6 sm:px-8 sm:py-8">
       <div className="mx-auto max-w-6xl">
-        {/* En-tÃªte */}
+        {/* En-tête */}
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <div className="mb-2 text-sm font-medium text-[#64866D]">
               CONFIGURATION
             </div>
 
-            <h1 className="text-3xl font-bold tracking-tight text-[#173D3A]">
+            <h1 className="text-3xl font-bold tracking-tight text-[#0F172A]">
               Paramètres
             </h1>
 
             <p className="mt-2 text-sm text-[#777D76]">
-              Personnalisez ChantierFlow selon les besoins de votre entreprise.
+              Personnalisez Enit selon les besoins de votre entreprise.
             </p>
           </div>
 
@@ -381,7 +381,7 @@ export default function ParametresPage() {
           </button>
         </div>
 
-        {/* AperÃ§u de l'entreprise */}
+        {/* Aperçu de l'entreprise */}
         <div
           className="mb-7 overflow-hidden rounded-2xl p-6 text-white sm:p-8"
           style={{ backgroundColor: form.couleur }}
@@ -456,14 +456,14 @@ export default function ParametresPage() {
                     onClick={() => setSectionActive(item.id)}
                     className={`flex items-start gap-3 rounded-xl p-3 text-left transition ${
                       actif
-                        ? "bg-[#EAF0E8] text-[#173D3A]"
+                        ? "bg-[#F1F5F9] text-[#0F172A]"
                         : "text-[#737A73] hover:bg-[#F7F5EF]"
                     }`}
                   >
                     <span
                       className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-lg ${
                         actif
-                          ? "bg-[#173D3A] text-white"
+                          ? "bg-[#0F172A] text-white"
                           : "bg-[#F3F2EC] text-[#737A73]"
                       }`}
                     >
@@ -489,7 +489,7 @@ export default function ParametresPage() {
             {sectionActive === "entreprise" && (
               <Zone
                 titre="Identité de l'entreprise"
-                description="Ces informations serviront Ã  identifier votre entreprise dans ChantierFlow."
+                description="Ces informations serviront Ã  identifier votre entreprise dans Enit."
               >
                 <div className="grid gap-5 sm:grid-cols-2">
                   <Champ
@@ -639,7 +639,7 @@ export default function ParametresPage() {
                             onClick={() => modifier("couleur", couleur.valeur)}
                             className={`flex items-center gap-3 rounded-xl border p-3 text-left transition ${
                               actif
-                                ? "border-[#173D3A] bg-[#F5F7F2] ring-1 ring-[#173D3A]"
+                                ? "border-[#0F172A] bg-[#F1F5F9] ring-1 ring-[#0F172A]"
                                 : "border-[#E8E7DF] hover:bg-[#FAF9F5]"
                             }`}
                           >
@@ -656,7 +656,7 @@ export default function ParametresPage() {
                              <Check
                                 size={18}
                                 strokeWidth={2.5}
-                                className="ml-auto text-[#173D3A]"
+                                className="ml-auto text-[#0F172A]"
                               />
                             )}
                           </button>
@@ -722,7 +722,7 @@ export default function ParametresPage() {
                   />
 
                   <div className="rounded-xl bg-[#F7F5EF] p-4 text-sm leading-6 text-[#6B716B]">
-                    <strong className="text-[#173D3A]">
+                    <strong className="text-[#0F172A]">
                       Confidentialité :
                     </strong>{" "}
                     ces informations sont enregistrées dans le stockage local
@@ -946,7 +946,7 @@ export default function ParametresPage() {
 
               <button
                 type="submit"
-                className="rounded-xl bg-[#173D3A] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#24534D] focus:outline-none focus:ring-2 focus:ring-[#64866D] focus:ring-offset-2"
+                className="rounded-xl bg-[#0F172A] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#24534D] focus:outline-none focus:ring-2 focus:ring-[#64866D] focus:ring-offset-2"
               >
                 Enregistrer les paramètres
               </button>
@@ -955,7 +955,7 @@ export default function ParametresPage() {
         </div>
 
         <p className="mt-8 text-center text-xs text-[#A0A49F]">
-          ChantierFlow Â· Configuration de votre espace professionnel
+          Enit · Configuration de votre espace professionnel
         </p>
       </div>
     </main>

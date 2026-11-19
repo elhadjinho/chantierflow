@@ -4,7 +4,7 @@ import { envoyerEmail, htmlDevisFacture } from "../../../../lib/email";
 
 export async function POST(request: NextRequest) {
   const body = await readJsonObject(request);
-  if (!body) return jsonError("Données invalides.", 400);
+  if (!body) return jsonError("DonnÃ©es invalides.", 400);
 
   const type = body.type;
   if (type !== "devis" && type !== "facture") {
@@ -22,10 +22,10 @@ export async function POST(request: NextRequest) {
   if (isResponse(ctx)) return ctx.response;
 
   if (!["owner", "admin", "manager"].includes(ctx.role)) {
-    return jsonError("Votre rôle ne permet pas d'envoyer des documents.", 403);
+    return jsonError("Votre rÃ´le ne permet pas d'envoyer des documents.", 403);
   }
 
-  // Récupère le document et l'e-mail du client.
+  // RÃ©cupÃ¨re le document et l'e-mail du client.
   const table = type === "devis" ? "devis" : "factures";
   const { data: doc } = await ctx.supabase
     .from(table)
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
   try {
     await envoyerEmail({
       destinataire: clientEmail,
-      sujet: `${type === "devis" ? "Devis" : "Facture"} n° ${doc.numero as string} ? ${(org?.name as string) ?? ""}`,
+      sujet: `${type === "devis" ? "Devis" : "Facture"} nÂ° ${doc.numero as string} ? ${(org?.name as string) ?? ""}`,
       html: htmlDevisFacture({
         type,
         numero: doc.numero as string,
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("Erreur d'envoi e-mail :", error);
-    return jsonError("L'envoi de l'e-mail a échoué. Vérifiez votre configuration Resend.", 500);
+    return jsonError("L'envoi de l'e-mail a Ã©chouÃ©. VÃ©rifiez votre configuration Resend.", 500);
   }
 
   return NextResponse.json({ success: true, destinataire: clientEmail });
