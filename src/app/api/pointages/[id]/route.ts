@@ -47,9 +47,9 @@ async function getUserNom(ctx: Awaited<ReturnType<typeof getAuthContext>> & { su
  
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise< { id: string }> }
 ) {
-  const { id } = params;
+  const { id } = await params;
   if (!isUuid(id)) return jsonError("Identifiant invalide.", 400);
  
   const body = await readJsonObject(request);
@@ -114,9 +114,9 @@ export async function PATCH(
  
 export async function DELETE(
   _request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
-  const { id } = params;
+  const { id } = await params;
   if (!isUuid(id)) return jsonError("Identifiant invalide.", 400);
  
   const ctx = await getAuthContext();

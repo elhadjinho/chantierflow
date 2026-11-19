@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, Suspense, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 
 type Ligne = {
@@ -37,7 +37,7 @@ type Entreprise = {
 const euro = (n:number) =>
     new Intl.NumberFormat("fr-FR", {style: "currency", currency: "EUR"}).format(n);
 
-export default function SignerDevisPage(){
+function SignerDevisContent(){
     const searchParams = useSearchParams()
     const token = searchParams.get("token") ?? "";
 
@@ -304,4 +304,20 @@ export default function SignerDevisPage(){
   );
 
 
+}
+
+export default function SignerDevisPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#F4F5F7]">
+          <p className="text-sm text-[#687771]">
+            Chargement du devis...
+          </p>
+        </div>
+      }
+    >
+      <SignerDevisContent />
+    </Suspense>
+  );
 }

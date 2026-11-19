@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
-export default function RejoindreEntreprise() {
+function RejoindreEntrepriseContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const token = searchParams.get("token") ?? "";
@@ -95,5 +95,18 @@ export default function RejoindreEntreprise() {
         )}
       </div>
     </div>
+  );
+}
+export default function RejoindreEntreprise() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#F5F6F0]">
+          <p className="text-sm text-[#687771]">Chargement...</p>
+        </div>
+      }
+    >
+      <RejoindreEntrepriseContent />
+    </Suspense>
   );
 }

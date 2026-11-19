@@ -133,11 +133,12 @@ export default function RapportsPage() {
   const [chantiers, setChantiers] = useState<Chantier[]>([]);
 
   const [dateReference, setDateReference] = useState<Date | null>(null);
+  const [ anneeSelectionnee, setAnneeSelectionnee] = useState<number>(2026)
   const [charge, setCharge] = useState(false);
   const [periode, setPeriode] = useState<"3" | "6" | "12">("6");
   const [onglet, setOnglet] = useState<"finances" | "chantiers">("finances");
   const [exportEnCours, setExportEnCours] = useState(false);
-  const anneeSelectionnee = dateReference?.getFullYear() ?? new Date().getFullYear();
+  //const anneeSelectionnee = dateReference?.getFullYear() ?? new Date().getFullYear();
 
   useEffect(() => {
     let actif = true;
@@ -154,7 +155,10 @@ export default function RapportsPage() {
 
         if (!actif) return;
 
-        setDateReference(new Date());
+        //setDateReference(new Date());
+        const maintenant = new Date();
+        setDateReference(maintenant);
+        setAnneeSelectionnee(maintenant.getFullYear());
 
         setFactures(
           (facturesApi ?? []).map((facture) => ({

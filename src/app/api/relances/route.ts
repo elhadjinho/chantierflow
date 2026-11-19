@@ -2,7 +2,7 @@
  
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthContext, isResponse, jsonError } from "../../../lib/api/context";
-import { sendEmail } from "../../../lib/email";
+import { envoyerEmail } from "../../../lib/email";
  
 export async function POST(request: NextRequest) {
   const ctx = await getAuthContext();
@@ -60,9 +60,9 @@ export async function POST(request: NextRequest) {
     }
  
     try {
-      await sendEmail({
-        to: client.email,
-        subject: `Rappel de paiement ? Facture ${facture.numero}`,
+      await envoyerEmail({
+        destinataire: client.email,
+        sujet: `Rappel de paiement ? Facture ${facture.numero}`,
         html: `
           <p>Bonjour ${client.nom},</p>
           <p>Nous vous rappelons que la facture <strong>${facture.numero}</strong>

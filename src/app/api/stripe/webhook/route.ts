@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { stripe } from "../../../../lib/stripe.server";
 import { createClient } from "../../../../lib/supabase/server";
 import { PLANS } from "../../../../lib/stripe";
-export const config = { api: { bodyParser: false } };
+
 
 async function mettreAJourPlan(
   supabase: Awaited<ReturnType<typeof createClient>>,
