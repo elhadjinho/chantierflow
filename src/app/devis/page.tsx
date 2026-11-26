@@ -761,6 +761,14 @@ export default function DevisPage() {
                 <option value="Refusé">Refusé</option>
               </select>
             </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#829087]" aria-live="polite">
+              <span>{devisFiltres.length} résultat(s) sur {devis.length} devis</span>
+              {(recherche || filtreStatut !== "Tous") && (
+                <button type="button" onClick={() => { setRecherche(""); setFiltreStatut("Tous"); }} className="min-h-9 rounded-lg px-3 font-semibold text-[#9A713B] transition hover:bg-[#FAF5EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C89B55]">
+                  Effacer les filtres
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="px-5 py-4 sm:px-7">
@@ -911,7 +919,7 @@ export default function DevisPage() {
                             </select>
                           </label>
 
-                          <div className="flex flex-wrap gap-2 xl:w-full xl:flex-col">
+                          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap xl:w-full xl:flex-col">
                             <DocumentPDF
                               type="devis"
                               numero={item.numero}
@@ -929,14 +937,14 @@ export default function DevisPage() {
                             </button>
                             <button
                               onClick={() => void envoyerParEmail(item)}
-                              className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#334155] hover:bg-[#F1F5F9]"
+                              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155] transition hover:bg-[#F1F5F9]"
                               >
                                ✉️ Envoyer
                               </button>
                               {(item.statut === "Brouillon" || item.statut === "Envoyé") &&(
                                 <button
                                   onClick={() => copierLienSignature(item)}
-                                  className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#334155] hover:bg-[#F1F5F9]" 
+                                  className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155] transition hover:bg-[#F1F5F9]" 
                                   title="Copier le lien de signature"
                                 >
                                   🔗 Lien de signature
