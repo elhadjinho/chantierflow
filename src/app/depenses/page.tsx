@@ -578,6 +578,10 @@ export default function DepensesPage() {
           </div>
 
           <form onSubmit={enregistrerDepense} className="space-y-5">
+            <div className="rounded-xl border border-[#E8E9E2] bg-[#FAFAF7] p-4">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#A67B3E]">Informations essentielles</p>
+              <p className="mt-1 text-sm text-[#78837D]">Chantier, date, nature et montant de la dépense.</p>
+            </div>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               <label className="text-sm font-semibold text-[#52615D] lg:col-span-2">
                 Chantier *
@@ -750,18 +754,18 @@ export default function DepensesPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap justify-end gap-3 border-t border-[#EEF0EA] pt-5">
+            <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-col-reverse gap-3 border-t border-[#EEF0EA] bg-white/95 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:flex-row sm:justify-end sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-5">
               <button
                 type="button"
                 onClick={fermerFormulaire}
-                className="rounded-xl border border-[#DDE3DA] px-5 py-3 text-sm font-semibold text-[#52615D] hover:bg-[#F7F5EF]"
+                className="min-h-12 rounded-xl border border-[#DDE3DA] px-5 py-3 text-sm font-semibold text-[#52615D] hover:bg-[#F7F5EF] sm:min-w-28"
               >
                 Annuler
               </button>
               <button
                 type="submit"
                 disabled={enregistrement}
-                className="rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-bold text-white hover:bg-[#24554C] disabled:cursor-not-allowed disabled:opacity-60"
+                className="min-h-12 rounded-xl bg-[#111318] px-5 py-3 text-sm font-bold text-white hover:bg-[#292E38] disabled:cursor-not-allowed disabled:opacity-60 sm:min-w-48"
               >
                 {enregistrement
                   ? "Enregistrement..."
