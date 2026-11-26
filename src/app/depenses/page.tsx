@@ -216,6 +216,15 @@ export default function DepensesPage() {
     };
   }, []);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("nouveau") !== "1") return;
+    ouvrirAjout();
+    params.delete("nouveau");
+    const query = params.toString();
+    window.history.replaceState({}, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
+  }, []);
+
   const montantHtFormulaire = Number(
     formulaire.montantHt.replace(",", ".")
   ) || 0;
