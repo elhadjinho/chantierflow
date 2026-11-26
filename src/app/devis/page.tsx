@@ -149,6 +149,15 @@ export default function DevisPage() {
   const [filtreStatut, setFiltreStatut] =
     useState<FiltreStatut>("Tous");
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("nouveau") !== "1") return;
+    setFormOpen(true);
+    params.delete("nouveau");
+    const query = params.toString();
+    window.history.replaceState({}, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
+  }, []);
+
   // Chargement des devis et des clients depuis l'API (Supabase).
   useEffect(() => {
     let actif = true;
