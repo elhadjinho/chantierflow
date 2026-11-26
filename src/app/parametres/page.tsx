@@ -204,13 +204,35 @@ export default function ParametresPage() {
   const [message, setMessage] = useState("");
   const [erreur, setErreur] = useState("");
   const [enregistrement, setEnregistrement] = useState(false);
+  const [organisationExiste, setOrganisationExiste] = useState<boolean | null>(null);
 
-  // Chargement des paramètres depuis l'API (Supabase).
+  // Une première visite peut précéder la création de l'entreprise.
+  // Dans ce cas, le formulaire reste disponible avec des valeurs par défaut.
   useEffect(() => {
     let actif = true;
 
     async function charger() {
       try {
+        const organisationResponse = await fetch("/api/organizations/current", {
+          cache: "no-store",
+        });
+        const organisationResultat = await organisationResponse.json().catch(() => ({}));
+
+        if (!organisationResponse.ok) {
+          if (organisationResponse.status === 404) {
+            if (actif) {
+              setOrganisationExiste(false);
+              setForm(PARAMETRES_PAR_DEFAUT);
+            }
+            return;
+          }
+          throw new Error(
+            organisationResultat.error || "Impossible de vérifier votre entreprise."
+          );
+        }
+
+        if (actif) setOrganisationExiste(true);
+
         const { parametres } = await appelApi<{
           parametres: Partial<ParametresEntreprise>;
         }>("/api/parametres");
@@ -259,6 +281,22 @@ export default function ParametresPage() {
     setEnregistrement(true);
 
     try {
+      // Création de l'entreprise au premier enregistrement.
+      if (organisationExiste === false) {
+        if (form.nom.trim().length < 2) {
+          throw new Error("Saisissez le nom de votre entreprise (2 caractères minimum).");
+        }
+
+        await appelApi<{ organizationId: string }>("/api/organizations", {
+          method: "POST",
+          body: JSON.stringify({
+            name: form.nom.trim(),
+            sector: "construction",
+          }),
+        });
+        setOrganisationExiste(true);
+      }
+
       const { parametres } = await appelApi<{
         parametres: Partial<ParametresEntreprise>;
       }>("/api/parametres", {
@@ -267,7 +305,7 @@ export default function ParametresPage() {
       });
 
       setForm({ ...PARAMETRES_PAR_DEFAUT, ...parametres });
-      setMessage("Vos paramètres ont été enregistrés avec succès.");
+      setMessage("Votre entreprise et ses paramètres ont été enregistrés avec succès.");
       setErreur("");
     } catch (error) {
       console.error("Erreur lors de la sauvegarde :", error);
