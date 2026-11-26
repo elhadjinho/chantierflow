@@ -16,6 +16,7 @@ export const metadata: Metadata = {
     "Gérez vos chantiers, vos clients, vos devis, vos factures et vos dépenses avec Enit.",
   applicationName: "Enit",
   manifest: "/manifest.webmanifest",
+  icons: { icon: "/icon.svg", apple: "/apple-icon.svg" },
 };
 
 export const viewport: Viewport = {
