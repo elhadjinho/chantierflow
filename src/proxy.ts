@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Pages accessibles sans être connecté.
 
-const ROUTES_PUBLIQUES = ["/connexion", "/inscription", "/auth", "/rejoindre", "/signer", "/client",
+const ROUTES_PUBLIQUES = ["/", "/connexion", "/inscription", "/auth", "/rejoindre", "/signer", "/client",
   "/mentions-legales", "/confidentialite", "/cgv", 
 ];
 
