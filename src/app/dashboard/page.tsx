@@ -605,6 +605,7 @@ export default function DashboardPage() {
       depensesMois,
       facturesImpayees,
       facturesEnRetard,
+      devisASuivre: donnees.devis.filter((devis) => ["Brouillon", "Envoyé"].includes(devis.statut)),
       chantiersActifs,
       depensesParChantier,
       alertesBudget,
@@ -759,6 +760,43 @@ const encaissementsMensuel = useMemo(() => {
             </a>
           </div>
         </header>
+
+        <section aria-labelledby="priorites-title" className="rounded-2xl border border-[#E6E3DA] bg-white p-4 shadow-sm sm:p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A67B3E]">À traiter en priorité</p>
+              <h2 id="priorites-title" className="mt-1 text-lg font-bold text-[#171A20]">Votre activité en un coup d’œil</h2>
+            </div>
+            <span className="rounded-full bg-[#F7F4ED] px-3 py-1 text-[11px] font-semibold text-[#8D6B3D]">Mis à jour à l’ouverture</span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <a href="/factures?statut=En%20retard" className="group rounded-xl border border-[#F0D9D0] bg-[#FCF6F2] p-4 transition hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C89B55]">
+              <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-[#8E4B32]">Factures en retard</span><span className="text-[#A65E42]" aria-hidden="true">↗</span></div>
+              <p className="mt-2 text-2xl font-bold tabular-nums text-[#8E3F2B]">{calculs.facturesEnRetard.length}</p>
+              <p className="mt-1 text-[11px] text-[#986B5B]">À relancer ou vérifier</p>
+            </a>
+            <a href="/factures" className="group rounded-xl border border-[#E8E7DF] bg-[#FAFAF7] p-4 transition hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C89B55]">
+              <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-[#5C665F]">Factures non réglées</span><span className="text-[#8D7654]" aria-hidden="true">↗</span></div>
+              <p className="mt-2 text-2xl font-bold tabular-nums text-[#171A20]">{calculs.facturesImpayees.length}</p>
+              <p className="mt-1 text-[11px] text-[#7D857E]">{euro(calculs.resteAEncaisser)} à encaisser</p>
+            </a>
+            <a href="/devis" className="group rounded-xl border border-[#E8E7DF] bg-[#FAFAF7] p-4 transition hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C89B55]">
+              <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-[#5C665F]">Devis à suivre</span><span className="text-[#8D7654]" aria-hidden="true">↗</span></div>
+              <p className="mt-2 text-2xl font-bold tabular-nums text-[#171A20]">{calculs.devisASuivre.length}</p>
+              <p className="mt-1 text-[11px] text-[#7D857E]">Brouillons et devis envoyés</p>
+            </a>
+            <a href="/chantiers" className="group rounded-xl border border-[#E8E7DF] bg-[#FAFAF7] p-4 transition hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C89B55]">
+              <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-[#5C665F]">Budgets à surveiller</span><span className="text-[#8D7654]" aria-hidden="true">↗</span></div>
+              <p className="mt-2 text-2xl font-bold tabular-nums text-[#171A20]">{calculs.alertesBudget.length}</p>
+              <p className="mt-1 text-[11px] text-[#7D857E]">Au moins 80 % consommés</p>
+            </a>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-[#EEEDE7] pt-4">
+            <a href="/clients" className="inline-flex min-h-10 items-center rounded-lg border border-[#E6E3DA] px-3 text-xs font-semibold text-[#444A45] transition hover:bg-[#F7F5EF]">+ Nouveau client</a>
+            <a href="/devis?nouveau=1" className="inline-flex min-h-10 items-center rounded-lg bg-[#171A20] px-3 text-xs font-semibold text-white transition hover:bg-[#2B3039]">+ Créer un devis</a>
+            <a href="/depenses?nouveau=1" className="inline-flex min-h-10 items-center rounded-lg border border-[#E6E3DA] px-3 text-xs font-semibold text-[#444A45] transition hover:bg-[#F7F5EF]">+ Ajouter une dépense</a>
+          </div>
+        </section>
 
         <section>
           <div className="mb-4 flex items-center justify-between gap-3">
