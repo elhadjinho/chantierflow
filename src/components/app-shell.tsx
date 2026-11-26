@@ -36,7 +36,7 @@ function initiales(nom: string): string {
 }
  
 const navigation = [
-  { href: "/", label: "Tableau de bord", icon: "🏠" },
+  { href: "/dashboard", label: "Tableau de bord", icon: "🏠" },
   { href: "/clients", label: "Clients", icon: "🤝" },
   { href: "/chantiers", label: "Chantiers", icon: "🏗️" },
   { href: "/depenses", label: "Dépenses", icon: "💸" },
@@ -69,6 +69,7 @@ export default function AppShell({
  
   // Chargement de l'espace de travail
   useEffect(() => {
+    if (pathname === "/" || pathname === "/connexion" || pathname === "/inscription" || pathname.startsWith("/mentions-legales") || pathname.startsWith("/confidentialite") || pathname.startsWith("/cgv")) return;
     let actif = true;
  
     async function chargerEspace() {
@@ -92,10 +93,11 @@ export default function AppShell({
     return () => {
       actif = false;
     };
-  }, []);
+  }, [pathname]);
  
   // Chargement de l'essai — une seule fois au montage
   useEffect(() => {
+    if (pathname === "/" || pathname === "/connexion" || pathname === "/inscription" || pathname.startsWith("/mentions-legales") || pathname.startsWith("/confidentialite") || pathname.startsWith("/cgv")) return;
     let actif = true;
  
     async function chargerEssai() {
@@ -127,7 +129,9 @@ export default function AppShell({
     return () => {
       actif = false;
     };
-  }, []);
+  }, [pathname]);
+ 
+  if (pathname === "/" || pathname === "/connexion" || pathname === "/inscription" || pathname.startsWith("/mentions-legales") || pathname.startsWith("/confidentialite") || pathname.startsWith("/cgv")) return <>{children}</>;
  
   const nomEntreprise = espace?.organization.name ?? "";
   const nomUtilisateur =
@@ -140,16 +144,14 @@ export default function AppShell({
  
   const pageActuelle =
     navigation.find((item) =>
-      item.href === "/"
-        ? pathname === "/"
-        : pathname === item.href || pathname.startsWith(`${item.href}/`)
+      pathname === item.href || pathname.startsWith(`${item.href}/`)
     )?.label ?? "Espace de gestion";
  
   return (
     <div className="app-shell">
       <aside className="sidebar">
         <Link
-          href="/"
+          href="/dashboard"
           className="brand"
           aria-label="Enit, tableau de bord"
         >
@@ -192,10 +194,7 @@ export default function AppShell({
         <nav className="navigation" aria-label="Navigation principale">
           {navigation.map((item) => {
             const actif =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname === item.href ||
-                  pathname.startsWith(`${item.href}/`);
+              pathname === item.href || pathname.startsWith(`${item.href}/`);
  
             return (
               <Link
