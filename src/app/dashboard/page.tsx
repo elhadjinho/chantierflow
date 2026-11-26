@@ -770,7 +770,7 @@ const encaissementsMensuel = useMemo(() => {
             <span className="rounded-full bg-[#F7F4ED] px-3 py-1 text-[11px] font-semibold text-[#8D6B3D]">Mis à jour à l’ouverture</span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <a href="/factures?statut=En%20retard" className="group rounded-xl border border-[#F0D9D0] bg-[#FCF6F2] p-4 transition hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C89B55]">
+            <a href="/factures" className="group rounded-xl border border-[#F0D9D0] bg-[#FCF6F2] p-4 transition hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C89B55]">
               <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-[#8E4B32]">Factures en retard</span><span className="text-[#A65E42]" aria-hidden="true">↗</span></div>
               <p className="mt-2 text-2xl font-bold tabular-nums text-[#8E3F2B]">{calculs.facturesEnRetard.length}</p>
               <p className="mt-1 text-[11px] text-[#986B5B]">À relancer ou vérifier</p>
@@ -792,7 +792,7 @@ const encaissementsMensuel = useMemo(() => {
             </a>
           </div>
           <div className="mt-4 flex flex-wrap gap-2 border-t border-[#EEEDE7] pt-4">
-            <a href="/clients" className="inline-flex min-h-10 items-center rounded-lg border border-[#E6E3DA] px-3 text-xs font-semibold text-[#444A45] transition hover:bg-[#F7F5EF]">+ Nouveau client</a>
+            <a href="/clients?nouveau=1" className="inline-flex min-h-10 items-center rounded-lg border border-[#E6E3DA] px-3 text-xs font-semibold text-[#444A45] transition hover:bg-[#F7F5EF]">+ Nouveau client</a>
             <a href="/devis?nouveau=1" className="inline-flex min-h-10 items-center rounded-lg bg-[#171A20] px-3 text-xs font-semibold text-white transition hover:bg-[#2B3039]">+ Créer un devis</a>
             <a href="/depenses?nouveau=1" className="inline-flex min-h-10 items-center rounded-lg border border-[#E6E3DA] px-3 text-xs font-semibold text-[#444A45] transition hover:bg-[#F7F5EF]">+ Ajouter une dépense</a>
           </div>
