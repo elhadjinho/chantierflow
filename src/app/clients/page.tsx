@@ -48,6 +48,15 @@ export default function ClientsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("nouveau") !== "1") return;
+    ouvrirAjout();
+    params.delete("nouveau");
+    const query = params.toString();
+    window.history.replaceState({}, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
+  }, []);
+
   // Charger l'entreprise et ses clients depuis Supabase.
   useEffect(() => {
     let actif = true;
@@ -399,11 +408,17 @@ export default function ClientsPage() {
               onSubmit={enregistrerClient}
               className="grid gap-5 p-5 sm:grid-cols-2 sm:p-7"
             >
+              <div className="sm:col-span-2">
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#A67B3E]">Informations du contact</p>
+                <p className="mt-1 text-sm text-[#697772]">Commencez par le nom, puis ajoutez les coordonnées utiles.</p>
+              </div>
               <label className="text-sm font-semibold text-[#344640]">
                 Nom du contact <span className="text-[#C77B51]">*</span>
                 <input
                   required
                   autoFocus
+                  autoComplete="name"
+                  aria-required="true"
                   value={nom}
                   onChange={(event) => setNom(event.target.value)}
                   placeholder="Ex. Amadou Ndiaye"
@@ -414,6 +429,7 @@ export default function ClientsPage() {
               <label className="text-sm font-semibold text-[#344640]">
                 Entreprise
                 <input
+                  autoComplete="organization"
                   value={entreprise}
                   onChange={(event) => setEntreprise(event.target.value)}
                   placeholder="Ex. Ndiaye Bâtiment"
@@ -425,6 +441,8 @@ export default function ClientsPage() {
                 Adresse e-mail
                 <input
                   type="email"
+                  autoComplete="email"
+                  inputMode="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="contact@entreprise.fr"
@@ -436,6 +454,8 @@ export default function ClientsPage() {
                 Téléphone
                 <input
                   type="tel"
+                  autoComplete="tel"
+                  inputMode="tel"
                   value={telephone}
                   onChange={(event) => setTelephone(event.target.value)}
                   placeholder="06 00 00 00 00"
@@ -443,19 +463,19 @@ export default function ClientsPage() {
                 />
               </label>
 
-              <div className="flex flex-col-reverse gap-3 border-t border-[#E8E9E2] pt-5 sm:col-span-2 sm:flex-row sm:justify-end">
+              <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-col-reverse gap-3 border-t border-[#E8E9E2] bg-white/95 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:col-span-2 sm:mx-0 sm:mb-0 sm:flex-row sm:justify-end sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-5">
                 <button
                   type="button"
                   onClick={reinitialiserFormulaire}
                   disabled={isSaving}
-                  className="rounded-xl border border-[#DDE2D9] px-5 py-3 text-sm font-semibold text-[#344640] transition hover:bg-[#F5F6F0] disabled:opacity-50"
+                  className="min-h-12 rounded-xl border border-[#DDE2D9] px-5 py-3 text-sm font-semibold text-[#344640] transition hover:bg-[#F5F6F0] disabled:opacity-50 sm:min-w-28"
                 >
                   Annuler
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#24534C] disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus:ring-4 focus:ring-[#94A3B8]/50"
+                  className="min-h-12 rounded-xl bg-[#111318] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#292E38] disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus:ring-4 focus:ring-[#C89B55]/30 sm:min-w-48"
                 >
                   {isSaving
                     ? "Enregistrement..."
@@ -498,7 +518,7 @@ export default function ClientsPage() {
               <button
                 type="button"
                 onClick={ouvrirAjout}
-                className="rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#24534C] focus:outline-none focus:ring-4 focus:ring-[#94A3B8]/50"
+                className="min-h-12 rounded-xl bg-[#111318] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#292E38] focus:outline-none focus:ring-4 focus:ring-[#C89B55]/30"
               >
                 ＋ Ajouter un client
               </button>

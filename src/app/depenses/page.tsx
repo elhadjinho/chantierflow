@@ -216,6 +216,15 @@ export default function DepensesPage() {
     };
   }, []);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("nouveau") !== "1") return;
+    ouvrirAjout();
+    params.delete("nouveau");
+    const query = params.toString();
+    window.history.replaceState({}, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
+  }, []);
+
   const montantHtFormulaire = Number(
     formulaire.montantHt.replace(",", ".")
   ) || 0;
@@ -578,6 +587,10 @@ export default function DepensesPage() {
           </div>
 
           <form onSubmit={enregistrerDepense} className="space-y-5">
+            <div className="rounded-xl border border-[#E8E9E2] bg-[#FAFAF7] p-4">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#A67B3E]">Informations essentielles</p>
+              <p className="mt-1 text-sm text-[#78837D]">Chantier, date, nature et montant de la dépense.</p>
+            </div>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               <label className="text-sm font-semibold text-[#52615D] lg:col-span-2">
                 Chantier *
@@ -750,18 +763,18 @@ export default function DepensesPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap justify-end gap-3 border-t border-[#EEF0EA] pt-5">
+            <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-col-reverse gap-3 border-t border-[#EEF0EA] bg-white/95 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:flex-row sm:justify-end sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-5">
               <button
                 type="button"
                 onClick={fermerFormulaire}
-                className="rounded-xl border border-[#DDE3DA] px-5 py-3 text-sm font-semibold text-[#52615D] hover:bg-[#F7F5EF]"
+                className="min-h-12 rounded-xl border border-[#DDE3DA] px-5 py-3 text-sm font-semibold text-[#52615D] hover:bg-[#F7F5EF] sm:min-w-28"
               >
                 Annuler
               </button>
               <button
                 type="submit"
                 disabled={enregistrement}
-                className="rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-bold text-white hover:bg-[#24554C] disabled:cursor-not-allowed disabled:opacity-60"
+                className="min-h-12 rounded-xl bg-[#111318] px-5 py-3 text-sm font-bold text-white hover:bg-[#292E38] disabled:cursor-not-allowed disabled:opacity-60 sm:min-w-48"
               >
                 {enregistrement
                   ? "Enregistrement..."
@@ -915,6 +928,15 @@ export default function DepensesPage() {
           </select>
         </div>
 
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#78837D]">
+          <span>{depensesFiltrees.length} dépense{depensesFiltrees.length > 1 ? "s" : ""} affichée{depensesFiltrees.length > 1 ? "s" : ""}</span>
+          {(recherche || filtreChantier !== "tous" || filtreCategorie !== "toutes") && (
+            <button type="button" onClick={() => { setRecherche(""); setFiltreChantier("tous"); setFiltreCategorie("toutes"); }} className="min-h-9 rounded-lg px-3 font-semibold text-[#9A713B] transition hover:bg-[#FAF5EB]">
+              Effacer les filtres
+            </button>
+          )}
+        </div>
+
         {depensesFiltrees.length === 0 ? (
           <div className="rounded-xl bg-[#F7F5EF] p-8 text-center">
             <p className="font-semibold text-[#203B36]">
@@ -925,7 +947,30 @@ export default function DepensesPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="grid gap-3 sm:hidden">
+            {depensesFiltrees.map((depense) => (
+              <article key={depense.id} className="rounded-xl border border-[#E7E8E1] bg-[#FCFCFA] p-4 shadow-[0_2px_8px_rgba(17,19,24,0.035)]">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="break-words font-semibold text-[#203B36]">{depense.description}</h3>
+                    <p className="mt-1 text-xs text-[#78837D]">{depense.fournisseur || "Fournisseur non renseigné"}{depense.reference ? ` · ${depense.reference}` : ""}</p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-[#E7EEEA] px-2.5 py-1 text-[11px] font-semibold text-[#315C48]">{depense.categorie}</span>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3 rounded-lg bg-white p-3">
+                  <div><p className="text-[11px] text-[#87918A]">Montant TTC</p><p className="mt-1 font-bold text-[#203B36]">{euros(depense.montantTtc ?? depense.montant)}</p></div>
+                  <div><p className="text-[11px] text-[#87918A]">Date</p><p className="mt-1 text-sm font-medium text-[#52615D]">{afficherDate(depense.date)}</p></div>
+                  <div className="col-span-2"><p className="text-[11px] text-[#87918A]">Chantier</p><p className="mt-1 text-sm font-medium text-[#52615D]">{depense.chantierNom}</p></div>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" onClick={() => modifierDepense(depense)} className="min-h-11 flex-1 rounded-lg border border-[#DDE3DA] px-3 py-2 text-sm font-semibold text-[#315C48] hover:bg-[#E7F0E7]">Modifier</button>
+                  <button type="button" onClick={() => supprimerDepense(depense)} className="min-h-11 flex-1 rounded-lg border border-[#EAD7CC] px-3 py-2 text-sm font-semibold text-[#A65E36] hover:bg-[#F8EADF]">Supprimer</button>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead>
                 <tr className="border-b border-[#E4E7DF] text-xs uppercase tracking-wide text-[#87918A]">
@@ -1033,6 +1078,7 @@ export default function DepensesPage() {
               </tfoot>
             </table>
           </div>
+          </>
         )}
       </section>
 

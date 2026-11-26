@@ -149,6 +149,15 @@ export default function DevisPage() {
   const [filtreStatut, setFiltreStatut] =
     useState<FiltreStatut>("Tous");
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("nouveau") !== "1") return;
+    setFormOpen(true);
+    params.delete("nouveau");
+    const query = params.toString();
+    window.history.replaceState({}, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
+  }, []);
+
   // Chargement des devis et des clients depuis l'API (Supabase).
   useEffect(() => {
     let actif = true;
@@ -538,6 +547,10 @@ export default function DevisPage() {
                 </div>
               ) : (
                 <form onSubmit={creerDevis} className="space-y-6">
+                  <div className="rounded-xl border border-[#E8E9E2] bg-[#FAFAF7] p-4 sm:p-5">
+                    <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#A67B3E]">Étape 1 · Client et chantier</p>
+                    <p className="mt-1 text-sm text-[#687771]">Associez le devis à un client. Le chantier reste facultatif.</p>
+                  </div>
                   <div className="grid gap-5 md:grid-cols-2">
                     <label className="block">
                       <span className="mb-2 block text-sm font-semibold text-[#334155]">
@@ -595,9 +608,8 @@ export default function DevisPage() {
                   <div className="border-t border-[#EDF0EA]" />
 
                   <div>
-                    <h3 className="mb-4 text-sm font-bold text-[#0F172A]">
-                      Détails de la prestation
-                    </h3>
+                    <p className="mb-1 text-xs font-bold uppercase tracking-[0.14em] text-[#A67B3E]">Étape 2 · Prestation</p>
+                    <h3 className="mb-4 text-sm font-bold text-[#0F172A]">Détails de la prestation</h3>
 
                     <label className="block">
                       <span className="mb-2 block text-sm font-semibold text-[#334155]">
@@ -671,7 +683,7 @@ export default function DevisPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-4 rounded-2xl border border-[#E2E8F0] bg-[#F4F5F7] p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-col gap-4 rounded-t-2xl border border-[#E2E8F0] bg-white/95 p-4 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:flex-row sm:items-center sm:justify-between sm:rounded-2xl sm:bg-[#F4F5F7] sm:p-5 sm:shadow-none">
                     <div>
                       <p className="text-sm font-medium text-[#687771]">
                         Récapitulatif
@@ -688,13 +700,13 @@ export default function DevisPage() {
                       <button
                         type="button"
                         onClick={() => setFormOpen(false)}
-                        className="rounded-xl border border-[#D5DED4] bg-white px-4 py-3 text-sm font-semibold text-[#456057] transition hover:bg-[#F8FAFC]"
+                        className="min-h-12 flex-1 rounded-xl border border-[#D5DED4] bg-white px-4 py-3 text-sm font-semibold text-[#456057] transition hover:bg-[#F8FAFC] sm:flex-none"
                       >
                         Annuler
                       </button>
                       <button
                         type="submit"
-                        className="rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1E293B] focus:outline-none focus:ring-4 focus:ring-[#94A3B8]/60"
+                        className="min-h-12 flex-1 rounded-xl bg-[#111318] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#292E38] focus:outline-none focus:ring-4 focus:ring-[#C89B55]/30 sm:flex-none"
                       >
                         Enregistrer le devis
                       </button>
@@ -757,6 +769,14 @@ export default function DevisPage() {
                 <option value="Accepté">Accepté</option>
                 <option value="Refusé">Refusé</option>
               </select>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#829087]" aria-live="polite">
+              <span>{devisFiltres.length} résultat(s) sur {devis.length} devis</span>
+              {(recherche || filtreStatut !== "Tous") && (
+                <button type="button" onClick={() => { setRecherche(""); setFiltreStatut("Tous"); }} className="min-h-9 rounded-lg px-3 font-semibold text-[#9A713B] transition hover:bg-[#FAF5EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C89B55]">
+                  Effacer les filtres
+                </button>
+              )}
             </div>
           </div>
 
@@ -908,7 +928,7 @@ export default function DevisPage() {
                             </select>
                           </label>
 
-                          <div className="flex flex-wrap gap-2 xl:w-full xl:flex-col">
+                          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap xl:w-full xl:flex-col">
                             <DocumentPDF
                               type="devis"
                               numero={item.numero}
@@ -926,14 +946,14 @@ export default function DevisPage() {
                             </button>
                             <button
                               onClick={() => void envoyerParEmail(item)}
-                              className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#334155] hover:bg-[#F1F5F9]"
+                              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155] transition hover:bg-[#F1F5F9]"
                               >
                                ✉️ Envoyer
                               </button>
                               {(item.statut === "Brouillon" || item.statut === "Envoyé") &&(
                                 <button
                                   onClick={() => copierLienSignature(item)}
-                                  className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#334155] hover:bg-[#F1F5F9]" 
+                                  className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155] transition hover:bg-[#F1F5F9]" 
                                   title="Copier le lien de signature"
                                 >
                                   🔗 Lien de signature
