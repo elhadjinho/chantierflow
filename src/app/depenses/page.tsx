@@ -919,6 +919,15 @@ export default function DepensesPage() {
           </select>
         </div>
 
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#78837D]">
+          <span>{depensesFiltrees.length} dépense{depensesFiltrees.length > 1 ? "s" : ""} affichée{depensesFiltrees.length > 1 ? "s" : ""}</span>
+          {(recherche || filtreChantier !== "tous" || filtreCategorie !== "toutes") && (
+            <button type="button" onClick={() => { setRecherche(""); setFiltreChantier("tous"); setFiltreCategorie("toutes"); }} className="min-h-9 rounded-lg px-3 font-semibold text-[#9A713B] transition hover:bg-[#FAF5EB]">
+              Effacer les filtres
+            </button>
+          )}
+        </div>
+
         {depensesFiltrees.length === 0 ? (
           <div className="rounded-xl bg-[#F7F5EF] p-8 text-center">
             <p className="font-semibold text-[#203B36]">
@@ -929,7 +938,30 @@ export default function DepensesPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="grid gap-3 sm:hidden">
+            {depensesFiltrees.map((depense) => (
+              <article key={depense.id} className="rounded-xl border border-[#E7E8E1] bg-[#FCFCFA] p-4 shadow-[0_2px_8px_rgba(17,19,24,0.035)]">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="break-words font-semibold text-[#203B36]">{depense.description}</h3>
+                    <p className="mt-1 text-xs text-[#78837D]">{depense.fournisseur || "Fournisseur non renseigné"}{depense.reference ? ` · ${depense.reference}` : ""}</p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-[#E7EEEA] px-2.5 py-1 text-[11px] font-semibold text-[#315C48]">{depense.categorie}</span>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3 rounded-lg bg-white p-3">
+                  <div><p className="text-[11px] text-[#87918A]">Montant TTC</p><p className="mt-1 font-bold text-[#203B36]">{euros(depense.montantTtc ?? depense.montant)}</p></div>
+                  <div><p className="text-[11px] text-[#87918A]">Date</p><p className="mt-1 text-sm font-medium text-[#52615D]">{afficherDate(depense.date)}</p></div>
+                  <div className="col-span-2"><p className="text-[11px] text-[#87918A]">Chantier</p><p className="mt-1 text-sm font-medium text-[#52615D]">{depense.chantierNom}</p></div>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" onClick={() => modifierDepense(depense)} className="min-h-11 flex-1 rounded-lg border border-[#DDE3DA] px-3 py-2 text-sm font-semibold text-[#315C48] hover:bg-[#E7F0E7]">Modifier</button>
+                  <button type="button" onClick={() => supprimerDepense(depense)} className="min-h-11 flex-1 rounded-lg border border-[#EAD7CC] px-3 py-2 text-sm font-semibold text-[#A65E36] hover:bg-[#F8EADF]">Supprimer</button>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead>
                 <tr className="border-b border-[#E4E7DF] text-xs uppercase tracking-wide text-[#87918A]">
@@ -1037,6 +1069,7 @@ export default function DepensesPage() {
               </tfoot>
             </table>
           </div>
+          </>
         )}
       </section>
 
