@@ -682,6 +682,14 @@ export default function FacturesPage() {
                 <option value="En retard">En retard</option>
               </select>
             </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#829087]" aria-live="polite">
+              <span>{facturesFiltrees.length} résultat(s) sur {factures.length} facture(s)</span>
+              {(recherche || filtreStatut !== "Toutes") && (
+                <button type="button" onClick={() => { setRecherche(""); setFiltreStatut("Toutes"); }} className="min-h-9 rounded-lg px-3 font-semibold text-[#9A713B] transition hover:bg-[#FAF5EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C89B55]">
+                  Effacer les filtres
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="space-y-3 px-5 py-4 sm:px-7">
@@ -856,7 +864,7 @@ export default function FacturesPage() {
                         <button
                           onClick={() => void envoyerRelance(facture)}
                           disabled={relanceEnCours === facture.id}
-                          className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#334155] hover:bg-[#F1F5F9] disabled:opacity-60"
+                          className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm font-semibold text-[#334155] transition hover:bg-[#F1F5F9] disabled:opacity-60"
                           >
                             {relanceEnCours === facture.id ? "Envoi…" : "✉️ Relancer"}
                           </button>
