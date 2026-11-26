@@ -538,6 +538,10 @@ export default function DevisPage() {
                 </div>
               ) : (
                 <form onSubmit={creerDevis} className="space-y-6">
+                  <div className="rounded-xl border border-[#E8E9E2] bg-[#FAFAF7] p-4 sm:p-5">
+                    <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#A67B3E]">Étape 1 · Client et chantier</p>
+                    <p className="mt-1 text-sm text-[#687771]">Associez le devis à un client. Le chantier reste facultatif.</p>
+                  </div>
                   <div className="grid gap-5 md:grid-cols-2">
                     <label className="block">
                       <span className="mb-2 block text-sm font-semibold text-[#334155]">
@@ -595,9 +599,8 @@ export default function DevisPage() {
                   <div className="border-t border-[#EDF0EA]" />
 
                   <div>
-                    <h3 className="mb-4 text-sm font-bold text-[#0F172A]">
-                      Détails de la prestation
-                    </h3>
+                    <p className="mb-1 text-xs font-bold uppercase tracking-[0.14em] text-[#A67B3E]">Étape 2 · Prestation</p>
+                    <h3 className="mb-4 text-sm font-bold text-[#0F172A]">Détails de la prestation</h3>
 
                     <label className="block">
                       <span className="mb-2 block text-sm font-semibold text-[#334155]">
@@ -671,7 +674,7 @@ export default function DevisPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-4 rounded-2xl border border-[#E2E8F0] bg-[#F4F5F7] p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-col gap-4 rounded-t-2xl border border-[#E2E8F0] bg-white/95 p-4 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:flex-row sm:items-center sm:justify-between sm:rounded-2xl sm:bg-[#F4F5F7] sm:p-5 sm:shadow-none">
                     <div>
                       <p className="text-sm font-medium text-[#687771]">
                         Récapitulatif
@@ -688,13 +691,13 @@ export default function DevisPage() {
                       <button
                         type="button"
                         onClick={() => setFormOpen(false)}
-                        className="rounded-xl border border-[#D5DED4] bg-white px-4 py-3 text-sm font-semibold text-[#456057] transition hover:bg-[#F8FAFC]"
+                        className="min-h-12 flex-1 rounded-xl border border-[#D5DED4] bg-white px-4 py-3 text-sm font-semibold text-[#456057] transition hover:bg-[#F8FAFC] sm:flex-none"
                       >
                         Annuler
                       </button>
                       <button
                         type="submit"
-                        className="rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1E293B] focus:outline-none focus:ring-4 focus:ring-[#94A3B8]/60"
+                        className="min-h-12 flex-1 rounded-xl bg-[#111318] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#292E38] focus:outline-none focus:ring-4 focus:ring-[#C89B55]/30 sm:flex-none"
                       >
                         Enregistrer le devis
                       </button>
