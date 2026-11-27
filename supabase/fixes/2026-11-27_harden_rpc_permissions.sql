@@ -15,11 +15,9 @@ REVOKE EXECUTE ON FUNCTION public.enregistrer_paiement(uuid, numeric, date, text
 REVOKE EXECUTE ON FUNCTION public.inviter_membre(uuid, text, text) FROM anon;
 REVOKE EXECUTE ON FUNCTION public.next_document_number(uuid, text) FROM anon;
 
--- Ces helpers sont destinés aux politiques RLS et aux RPC authentifiées.
-REVOKE EXECUTE ON FUNCTION public.has_org_role(uuid, text[]) FROM anon;
-REVOKE EXECUTE ON FUNCTION public.is_org_member(uuid) FROM anon;
-REVOKE EXECUTE ON FUNCTION public.is_organization_member(uuid) FROM anon;
-
+-- Ne pas retirer les droits anon sur les helpers RLS :
+-- certaines politiques sont déclarées pour PUBLIC et doivent pouvoir évaluer
+-- is_org_member/is_organization_member pour retourner false sur une session anonyme.
 -- Les fonctions de trigger ne sont pas des RPC applicatives.
 -- PostgreSQL conserve les triggers existants après retrait des droits d'appel directs.
 REVOKE EXECUTE ON FUNCTION public.set_updated_at() FROM PUBLIC, anon, authenticated;
