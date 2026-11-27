@@ -65,8 +65,9 @@ export async function proxy(request: NextRequest) {
     return redirection;
   }
 
-  // Un utilisateur déjà connecté n'a pas besoin de revoir connexion/inscription.
-  if (connecte && (pathname === "/connexion" || pathname === "/inscription")) {
+  // Un utilisateur connecté peut ouvrir /connexion volontairement
+  // (par exemple pour changer de compte). On conserve la redirection de l'inscription.
+  if (connecte && pathname === "/inscription") {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     url.search = "";
