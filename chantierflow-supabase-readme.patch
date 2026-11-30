@@ -1,0 +1,1488 @@
+From 259f2c7db101ee78c10ef693f38191b2a04e6b44 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 30 Nov 2026 09:09:02 +0000
+Subject: [PATCH] =?UTF-8?q?Versionner=20le=20sch=C3=A9ma=20Supabase,=20ajo?=
+ =?UTF-8?q?uter=20.env.example=20et=20un=20vrai=20README?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ .env.example                                  |  26 +
+ .gitignore                                    | Bin 504 -> 494 bytes
+ README.md                                     | 175 ++++++-
+ supabase/README.md                            |  96 ++++
+ supabase/migrations/20261130000001_schema.sql | 330 ++++++++++++
+ .../migrations/20261130000002_functions.sql   | 485 ++++++++++++++++++
+ supabase/migrations/20261130000003_rls.sql    | 183 +++++++
+ .../20261130000004_public_token_access.sql    |  99 ++++
+ 8 files changed, 1373 insertions(+), 21 deletions(-)
+ create mode 100644 .env.example
+ create mode 100644 supabase/README.md
+ create mode 100644 supabase/migrations/20261130000001_schema.sql
+ create mode 100644 supabase/migrations/20261130000002_functions.sql
+ create mode 100644 supabase/migrations/20261130000003_rls.sql
+ create mode 100644 supabase/migrations/20261130000004_public_token_access.sql
+
+diff --git a/.env.example b/.env.example
+new file mode 100644
+index 0000000..92d8681
+--- /dev/null
++++ b/.env.example
+@@ -0,0 +1,26 @@
++# Copie ce fichier en .env.local et remplis les valeurs. Ne commite JAMAIS .env.local.
++
++# --- Application ---
++# URL publique de l'app : liens de signature, portail client, invitations, Stripe.
++NEXT_PUBLIC_APP_URL=http://localhost:3000
++
++# --- Supabase (Project Settings > API) ---
++NEXT_PUBLIC_SUPABASE_URL=https://xxxxxxxxxxxx.supabase.co
++# Clé publique : anon OU publishable (l'une des deux suffit)
++NEXT_PUBLIC_SUPABASE_ANON_KEY=
++# NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
++# Clé secrète, SERVEUR UNIQUEMENT (suppression de compte, webhook Stripe)
++SUPABASE_SERVICE_ROLE_KEY=
++
++# --- Stripe ---
++STRIPE_SECRET_KEY=sk_test_...
++STRIPE_WEBHOOK_SECRET=whsec_...
++STRIPE_PRICE_PRO_MONTHLY=price_...
++STRIPE_PRICE_PRO_YEARLY=price_...
++STRIPE_PRICE_BUSINESS_MONTHLY=price_...
++STRIPE_PRICE_BUSINESS_YEARLY=price_...
++
++# --- E-mails (Resend) ---
++RESEND_API_KEY=re_...
++# Expéditeur vérifié dans Resend, ex. "ChantierFlow <noreply@ton-domaine.fr>"
++RESEND_FROM=
+diff --git a/.gitignore b/.gitignore
+index b9f2dd6b0b0b3e427249731bc1296bc5eaf9a98e..b5d0160f029f179e37602449081a4ff1e528eeaa 100644
+GIT binary patch
+delta 22
+dcmeyt{Em6U14ceYz0|xiz0``t+=84`E&yj62uJ_`
+
+delta 32
+mcmaFI{DXPJ14aowhE#?;hB5{{h8%``hGd3BAkE9b#Q*@FiU(Z)
+
+diff --git a/README.md b/README.md
+index e215bc4..34608f4 100644
+--- a/README.md
++++ b/README.md
+@@ -1,36 +1,169 @@
+-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
++# ChantierFlow
+ 
+-## Getting Started
++Application web de gestion pour artisans et entreprises du bâtiment : clients, chantiers, devis avec signature en ligne, factures, avoirs, paiements, dépenses, pointage des heures, stocks et suivi d'équipe, avec un portail de suivi pour le client final.
+ 
+-First, run the development server:
++Interface en français. Multi-entreprises : chaque entreprise dispose d'un espace isolé, avec des rôles pour son équipe.
++
++## Fonctionnalités
++
++| Domaine | Ce que l'application permet |
++|---|---|
++| **Clients** | Fiches clients (particulier ou entreprise), recherche globale |
++| **Chantiers** | Suivi du budget, de l'avancement (0–100 %) et du statut, planning |
++| **Devis** | Lignes avec TVA (0 / 5,5 / 10 / 20 %), PDF, envoi par e-mail, **signature en ligne** par le client via un lien, conversion en facture en un clic |
++| **Factures** | Numérotation automatique, échéances, relances par e-mail, PDF |
++| **Avoirs & paiements** | Avoirs plafonnés au montant de la facture, paiements partiels ou soldés (le statut passe à « Payée » automatiquement) |
++| **Dépenses** | Par chantier et par catégorie, avec HT / TVA / TTC |
++| **Pointage** | Saisie des heures par chantier et par salarié, taux horaire |
++| **Stocks** | Matériaux, seuils d'alerte, mouvements (entrée / sortie / ajustement) |
++| **Équipe** | Invitations par e-mail, rôles `owner`, `admin`, `manager`, `accountant`, `collaborator` |
++| **Portail client** | Lien public en lecture seule : avancement, heures, factures (selon ce que l'entreprise choisit de partager) |
++| **Comptabilité** | Export Excel et export **FEC** (fichier des écritures comptables) |
++| **Abonnement** | Plans Gratuit / Pro / Business via Stripe, essai à la création de l'entreprise |
++| **Suivi** | Tableau de bord, rapports, journal d'activité, notifications |
++
++## Stack
++
++- [Next.js 16](https://nextjs.org) (App Router) · React 19 · TypeScript · Tailwind CSS 4
++- [Supabase](https://supabase.com) : PostgreSQL, authentification, Row Level Security
++- [Stripe](https://stripe.com) : abonnements et portail de facturation
++- [Resend](https://resend.com) : envoi des e-mails (devis, factures, relances, invitations)
++- jsPDF (PDF), xlsx (export Excel), Recharts (graphiques), Lucide (icônes)
++
++## Démarrage rapide
++
++### Prérequis
++
++- Node.js 20 ou plus récent
++- Un projet Supabase (gratuit suffisant) ou la [CLI Supabase](https://supabase.com/docs/guides/cli) avec Docker pour une base locale
++- Un compte Stripe (mode test) et un compte Resend pour les fonctions d'abonnement et d'e-mail. Sans clé Stripe, les routes d'abonnement échouent au chargement ; sans Resend, l'envoi d'e-mails échoue.
++
++### Installation
++
++```bash
++git clone https://github.com/elhadjinho/chantierflow.git
++cd chantierflow
++npm install
++cp .env.example .env.local     # puis remplis les valeurs (voir ci-dessous)
++```
++
++### Base de données
++
++Applique les migrations du dossier [`supabase/`](supabase/README.md) :
++
++```bash
++supabase link --project-ref <ref-du-projet>
++supabase db push
++```
++
++> Si ton projet Supabase contient déjà des tables, lis d'abord [`supabase/README.md`](supabase/README.md) : le schéma fourni a été reconstitué à partir du code, il faut le comparer à ta base avec `supabase db pull`.
++
++Dans le tableau de bord Supabase, ajoute `http://localhost:3000/auth/callback` (et l'URL de production) dans **Authentication → URL Configuration → Redirect URLs**.
++
++### Lancer
+ 
+ ```bash
+-npm run dev
+-# or
+-yarn dev
+-# or
+-pnpm dev
+-# or
+-bun dev
++npm run dev      # http://localhost:3000
+ ```
+ 
+-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
++Crée un compte sur `/inscription`, puis crée ton entreprise depuis la page **Paramètres**. La page `/demarrage` affiche ensuite une checklist de prise en main (paramètres, premier client, premier chantier, premier devis, équipe).
+ 
+-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
++## Variables d'environnement
+ 
+-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
++Toutes sont décrites dans [`.env.example`](.env.example).
++
++| Variable | Rôle | Obligatoire |
++|---|---|---|
++| `NEXT_PUBLIC_APP_URL` | URL publique de l'app (liens de signature, de partage, d'invitation) | Oui |
++| `NEXT_PUBLIC_SUPABASE_URL` | URL du projet Supabase | Oui |
++| `NEXT_PUBLIC_SUPABASE_ANON_KEY` (ou `..._PUBLISHABLE_KEY`) | Clé publique Supabase | Oui |
++| `SUPABASE_SERVICE_ROLE_KEY` | Clé secrète, **serveur uniquement** (suppression de compte) | Oui |
++| `STRIPE_SECRET_KEY` | Clé secrète Stripe | Oui (erreur au chargement des routes Stripe sans elle) |
++| `STRIPE_WEBHOOK_SECRET` | Secret de signature du webhook | Pour l'abonnement |
++| `STRIPE_PRICE_{PRO,BUSINESS}_{MONTHLY,YEARLY}` | Identifiants des 4 prix Stripe | Pour l'abonnement |
++| `RESEND_API_KEY`, `RESEND_FROM` | Envoi des e-mails | Pour les e-mails |
++
++Ne commite jamais `.env.local` (il est ignoré par Git). La clé `SUPABASE_SERVICE_ROLE_KEY` contourne la sécurité de la base : elle ne doit jamais être exposée au navigateur.
++
++## Stripe en local
++
++1. Crée dans Stripe deux produits (Pro, Business) avec un prix mensuel et un prix annuel chacun, et recopie les 4 identifiants `price_...` dans `.env.local`.
++2. Redirige les webhooks vers ta machine :
++   ```bash
++   stripe listen --forward-to localhost:3000/api/stripe/webhook
++   ```
++   puis recopie le `whsec_...` affiché dans `STRIPE_WEBHOOK_SECRET`.
++3. En production, crée un endpoint webhook pointant sur `https://<ton-domaine>/api/stripe/webhook` avec les événements `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted` et `invoice.payment_failed`.
++
++## Plans et limites
++
++| | Gratuit | Pro (29 €/mois) | Business (79 €/mois) |
++|---|---|---|---|
++| Clients | 5 | 120 | illimité |
++| Chantiers | 3 | 50 | illimité |
++| Devis / factures | 10 / 10 | 500 / 500 | illimité |
++| Membres | 1 | 5 | illimité |
++
++Une entreprise nouvellement créée bénéficie d'une période d'essai (14 jours dans la migration fournie) avec les limites du plan Pro. Les définitions sont dans `src/lib/plans.ts`.
++
++## Rôles et permissions
++
++D'après les routes API (la base ajoute un second verrou via RLS) :
++
++| Action | owner | admin | manager | accountant | collaborator |
++|---|:-:|:-:|:-:|:-:|:-:|
++| Créer devis / factures | ✅ | ✅ | ✅ | ❌ | ✅ |
++| Supprimer un devis | ✅ | ✅ | ✅ | ❌ | ❌ |
++| Enregistrer paiements et avoirs | ✅ | ✅ | ✅ | ✅ | ❌ |
++| Inviter / retirer des membres | ✅ | ✅ | ❌ | ❌ | ❌ |
++| Modifier les paramètres de l'entreprise | ✅ | ✅ | ❌ | ❌ | ❌ |
++| Pointer les heures d'un autre membre | ✅ | ✅ | ✅ | ❌ | ❌ |
++
++## Structure du projet
++
++```
++src/
++├── app/
++│   ├── pages métier      clients, chantiers, devis, factures, avoirs, paiements,
++│   │                     depenses, pointage, stocks, equipe, planning, rapports…
++│   ├── signer/           page publique de signature d'un devis
++│   ├── client/chantier/  portail client public
++│   ├── connexion · inscription · rejoindre · demarrage
++│   └── api/              routes API (une par ressource, protégées par session et rôle)
++├── components/           app-shell, notifications, génération de PDF
++├── hooks/                useNotifications
++├── lib/
++│   ├── api/              authentification (context.ts), validation, limites de plan
++│   ├── supabase/         clients navigateur et serveur
++│   ├── stripe*.ts · plans.ts · email.ts · fec.ts · rateLimit.ts
++└── proxy.ts              protection des routes et rafraîchissement de session
++supabase/
++└── migrations/           schéma SQL, fonctions, RLS
++```
++
++Toutes les routes API commencent par `getAuthContext()` (`src/lib/api/context.ts`) : il vérifie la session, retrouve l'entreprise de l'utilisateur et son rôle. Les pages publiques (`/signer`, `/client`, `/connexion`…) sont listées dans `src/proxy.ts`.
++
++## Scripts
++
++```bash
++npm run dev      # serveur de développement
++npm run build    # build de production
++npm run start    # lance le build
++npm run lint     # ESLint
++```
+ 
+-## Learn More
++## Déploiement
+ 
+-To learn more about Next.js, take a look at the following resources:
++Le plus simple est [Vercel](https://vercel.com) : importe le dépôt, renseigne les variables d'environnement, puis ajoute l'URL de production dans les Redirect URLs de Supabase et dans les webhooks Stripe. N'oublie pas de vérifier ton domaine d'envoi dans Resend.
+ 
+-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
+-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
++## Sécurité
+ 
+-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
++- Chaque ligne de données est rattachée à une entreprise et protégée par Row Level Security.
++- Le plan d'abonnement n'est modifiable que par le webhook Stripe (clé `service_role`).
++- Les pages publiques (signature, portail client) fonctionnent avec des jetons longs et aléatoires ; le partage d'un chantier peut être désactivé à tout moment.
+ 
+-## Deploy on Vercel
++Pour signaler une faille, ouvre une *security advisory* privée sur GitHub plutôt qu'une issue publique.
+ 
+-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
++## Notes pour les contributeurs
+ 
+-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
++Next.js 16 a des changements incompatibles avec les versions précédentes (par exemple `proxy.ts` remplace `middleware.ts`). Avant de modifier du code lié au framework, consulte la documentation fournie dans `node_modules/next/dist/docs/` (voir `AGENTS.md`).
+diff --git a/supabase/README.md b/supabase/README.md
+new file mode 100644
+index 0000000..948e453
+--- /dev/null
++++ b/supabase/README.md
+@@ -0,0 +1,96 @@
++# Base de données Supabase
++
++Les migrations de ce dossier décrivent toute la base de ChantierFlow : tables, fonctions SQL, sécurité (RLS).
++
++> **Important — schéma reconstitué.** Il a été déduit du code de l'application (requêtes `.from()`, `.rpc()`, colonnes lues et écrites), **pas exporté depuis ta base de production**. Il a été testé sur un PostgreSQL 16 vierge (scénario complet : création d'entreprise, devis, signature, facture, paiement, stock, isolation entre entreprises), mais il peut différer de ce qui tourne réellement chez toi. Voir « Si la base existe déjà » ci-dessous.
++
++## Migrations
++
++| Fichier | Contenu |
++|---|---|
++| `20261130000001_schema.sql` | Tables, contraintes, index |
++| `20261130000002_functions.sql` | Triggers et fonctions SQL appelées par l'app (`create_organization`, `signer_devis`, `enregistrer_paiement`…) |
++| `20261130000003_rls.sql` | Row Level Security, droits par colonne, droits d'exécution |
++| `20261130000004_public_token_access.sql` | `get_devis_public` et `get_chantier_public` pour les pages ouvertes sans compte (**nécessite un petit changement de code**, voir plus bas) |
++
++## Modèle de données
++
++Chaque table métier porte un `organization_id` : une entreprise = un espace isolé. Un utilisateur y accède via `organization_members` (rôle : `owner`, `admin`, `manager`, `accountant`, `collaborator`).
++
++```
++organizations ─┬─ organization_members (user ↔ entreprise + rôle)
++               ├─ organization_settings (1 ligne : coordonnées, banque, mentions légales)
++               ├─ invitations
++               ├─ clients ─┬─ chantiers ─┬─ depenses
++               │           │             ├─ pointages
++               │           │             └─ mouvements_stock
++               │           └─ devis ──► factures ─┬─ paiements
++               │                                  └─ avoirs
++               ├─ materiaux ── mouvements_stock
++               ├─ document_counters (DEV-0001, FAC-0001, AV-0001)
++               └─ activity_logs
++profiles (1 ligne par utilisateur Auth, créée automatiquement)
++```
++
++Points à connaître :
++
++- `devis.lignes` / `factures.lignes` / `avoirs.lignes` : tableau JSON `[{ id, designation, quantite, prixUnitaire, tauxTVA }]`.
++- `devis.montant` et `factures.montant` sont **TTC et calculés par trigger** depuis les lignes : ne pas les écrire à la main.
++- `factures.client_nom`, `factures.devis_numero`, `pointages.user_nom`, `pointages.chantier_nom` sont des copies dénormalisées remplies par trigger.
++- L'échéance d'une facture (`date_echeance`) = date + `organization_settings.delai_paiement` (30 jours par défaut).
++- Les factures ne sont **pas supprimables** (aucune politique `delete`), conformément à l'obligation de conservation.
++- Le plan d'abonnement (`organizations.plan`, `plan_statut`…) n'est modifiable que par la clé `service_role` (webhook Stripe).
++- `create_organization` ouvre un **essai de 14 jours** aux limites du plan Pro (la durée n'est écrite nulle part dans le code : à ajuster si besoin).
++- La numérotation avance même si l'insertion qui suit échoue : des **trous de numéros** sont possibles. Pour une facturation strictement continue (obligation française), il faudra l'attribuer au moment de la validation.
++
++## Appliquer les migrations
++
++### Nouvelle base (ou base locale)
++
++```bash
++npm i -g supabase            # ou : brew install supabase/tap/supabase
++supabase init                # une seule fois : crée supabase/config.toml
++supabase start               # base locale (Docker requis)
++supabase db reset            # rejoue toutes les migrations
++```
++
++Pour un projet Supabase hébergé :
++
++```bash
++supabase login
++supabase link --project-ref <ref-du-projet>
++supabase db push
++```
++
++### Si la base existe déjà
++
++Ne lance pas `db push` à l'aveugle : les `create table` échoueront (ou pire, divergeront).
++
++```bash
++supabase link --project-ref <ref-du-projet>
++supabase db pull             # exporte le schéma RÉEL dans une migration
++supabase db diff             # compare avec ces fichiers
++```
++
++Utilise le résultat de `db pull` comme source de vérité, et pioche dans ces migrations ce qui manque (surtout les fonctions SQL et les politiques RLS).
++
++## Réglages Supabase à faire dans le tableau de bord
++
++- **Authentication → URL Configuration** : ajouter `https://<ton-domaine>/auth/callback` (et `http://localhost:3000/auth/callback` en dev) aux *Redirect URLs*.
++- **Authentication → Providers** : activer e-mail/mot de passe (et la confirmation par e-mail si souhaitée).
++
++## À corriger dans le code (relevé pendant la reconstitution)
++
++Ce sont des écarts entre le code et la base, repérés à la lecture. Les plus importants d'abord.
++
++1. **Webhook Stripe** (`api/stripe/webhook/route.ts`) : il utilise le client Supabase *lié à la session*, or Stripe n'envoie pas de cookie. Avec RLS, les mises à jour du plan toucheront 0 ligne **sans erreur visible**. Il faut un client `service_role` (`createClient(url, SUPABASE_SERVICE_ROLE_KEY)`), comme dans `api/compte/supprimer`.
++2. **Pages publiques** (`api/devis/public`, `api/client/chantier`) : elles lisent les tables avec le client de session. Un visiteur non connecté ne verra rien avec RLS. Remplace les requêtes par `supabase.rpc("get_devis_public", { p_token })` / `supabase.rpc("get_chantier_public", { p_token })` (migration 4), ou utilise `service_role` côté serveur.
++3. **Signature de devis** (`api/devis/signer/route.ts`) : le paramètre est envoyé sous le nom `p_toekn` (faute de frappe). La fonction SQL attend `p_token`.
++4. **Notifications** (`api/notifications/route.ts`) : colonne `organizations_id` (→ `organization_id`), statut `"A payer"` (→ `"À payer"`), et `materiaux.quantite` n'existe pas (→ `stock_actuel`).
++5. **Relances** (`api/relances/route.ts`) : lit une table `parametres` (`nom_entreprise`, `email_contact`) qui n'existe pas ; utiliser `organization_settings` (`nom`, `email`).
++6. **Limites de plan** : `verifierLimite(..., "clients")` est appelé dans `api/devis` (devrait être `"devis"`), `api/chantiers` (`"chantiers"`) et `api/equipe` (`"organization_members"`).
++7. **Devis → chantier** (`api/devis/route.ts`) : le chantier est résolu *après* l'insertion du devis, donc `chantier_id` n'est jamais enregistré à la création.
++8. **Rôle « collaborateur »** (`api/equipe/route.ts`) : l'API accepte `collaborateur` alors que la base et le reste du code utilisent `collaborator`. `inviter_membre` convertit, mais mieux vaut unifier.
++9. **Checkout Stripe** écrit `stripe_customer_id` avec le client de l'utilisateur : à passer en `service_role`, puis retirer cette colonne du `grant update` dans la migration 3.
++10. `STATUTS_DEVIS` (`lib/api/documents.ts`) ne contient pas `Facturé`, que `convertir` écrit pourtant.
++11. `plans.ts` : le plan Pro affiche « 100 clients » mais la limite réelle est 120.
+diff --git a/supabase/migrations/20261130000001_schema.sql b/supabase/migrations/20261130000001_schema.sql
+new file mode 100644
+index 0000000..937cb60
+--- /dev/null
++++ b/supabase/migrations/20261130000001_schema.sql
+@@ -0,0 +1,330 @@
++-- =============================================================================
++-- ChantierFlow — schéma initial (tables, contraintes, index)
++--
++-- ATTENTION : ce schéma a été RECONSTITUÉ à partir du code de l'application
++-- (requêtes .from(), .rpc(), colonnes lues/écrites), pas exporté depuis la base
++-- de production. Avant de l'appliquer sur une base qui existe déjà, compare-le
++-- avec la réalité :  supabase db pull   puis   supabase db diff
++-- =============================================================================
++
++-- -----------------------------------------------------------------------------
++-- Profils (1 ligne par utilisateur Supabase Auth)
++-- -----------------------------------------------------------------------------
++create table public.profiles (
++  id          uuid primary key references auth.users (id) on delete cascade,
++  full_name   text,
++  avatar_url  text,
++  created_at  timestamptz not null default now()
++);
++
++-- -----------------------------------------------------------------------------
++-- Entreprises (tenants) et abonnement Stripe
++-- -----------------------------------------------------------------------------
++create table public.organizations (
++  id                      uuid primary key default gen_random_uuid(),
++  name                    text not null check (char_length(name) between 2 and 150),
++  sector                  text not null default 'general'
++    check (sector in ('general','construction','services','commerce','maintenance','technology','other')),
++  plan                    text not null default 'gratuit'
++    check (plan in ('gratuit','pro','business')),
++  plan_statut             text not null default 'actif'
++    check (plan_statut in ('actif','en_retard','annulé')),
++  plan_expire_le          timestamptz,
++  essai_termine_le        timestamptz,
++  stripe_customer_id      text unique,
++  stripe_subscription_id  text,
++  created_by              uuid references auth.users (id) on delete set null,
++  created_at              timestamptz not null default now()
++);
++
++create table public.organization_members (
++  id               uuid primary key default gen_random_uuid(),
++  organization_id  uuid not null references public.organizations (id) on delete cascade,
++  user_id          uuid not null references auth.users (id) on delete cascade,
++  role             text not null default 'collaborator'
++    check (role in ('owner','admin','manager','accountant','collaborator')),
++  full_name        text,
++  created_at       timestamptz not null default now(),
++  unique (organization_id, user_id)
++);
++create index organization_members_user_idx on public.organization_members (user_id);
++
++create table public.invitations (
++  id               uuid primary key default gen_random_uuid(),
++  organization_id  uuid not null references public.organizations (id) on delete cascade,
++  email            text not null,
++  role             text not null
++    check (role in ('admin','manager','accountant','collaborator')),
++  token            text not null unique
++    default replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''),
++  invited_by       uuid references auth.users (id) on delete set null,
++  expires_at       timestamptz not null default now() + interval '7 days',
++  accepted_at      timestamptz,
++  created_at       timestamptz not null default now()
++);
++create index invitations_org_idx on public.invitations (organization_id);
++
++-- Réglages de l'entreprise (une seule ligne par entreprise ; colonnes = lib/api/parametres.ts)
++create table public.organization_settings (
++  organization_id         uuid primary key references public.organizations (id) on delete cascade,
++  nom                     text,
++  responsable             text,
++  adresse                 text,
++  code_postal             text,
++  ville                   text,
++  pays                    text,
++  telephone               text,
++  email                   text,
++  site_web                text,
++  identifiant_legal       text,
++  numero_tva              text,
++  devise                  text not null default 'EUR'
++    check (devise in ('EUR','XOF','XAF','USD','GBP','MAD','DZD')),
++  format_date             text,
++  couleur                 text not null default '#0F172A' check (couleur ~ '^#[0-9A-Fa-f]{6}$'),
++  banque                  text,
++  iban                    text,
++  bic                     text,
++  delai_paiement          integer not null default 30 check (delai_paiement between 0 and 365),
++  conditions_paiement     text,
++  mentions_legales        text,
++  assurance_nom           text,
++  assurance_numero        text,
++  assurance_assureur      text,
++  forme_juridique         text,
++  capital_social          text,
++  rcs_ville               text,
++  rcs_numero              text,
++  taux_penalites          text,
++  indemnite_recouvrement  text,
++  mention_autoliquidation text
++);
++
++-- -----------------------------------------------------------------------------
++-- Clients et chantiers
++-- -----------------------------------------------------------------------------
++create table public.clients (
++  id               uuid primary key default gen_random_uuid(),
++  organization_id  uuid not null references public.organizations (id) on delete cascade,
++  nom              text not null,
++  entreprise       text,
++  email            text,
++  telephone        text,
++  adresse          text,
++  created_at       timestamptz not null default now()
++);
++create index clients_org_idx on public.clients (organization_id);
++
++create table public.chantiers (
++  id                  uuid primary key default gen_random_uuid(),
++  organization_id     uuid not null references public.organizations (id) on delete cascade,
++  client_id           uuid references public.clients (id) on delete set null,
++  nom                 text not null check (char_length(nom) between 2 and 200),
++  adresse             text,
++  date_debut          date,
++  date_fin            date,
++  budget              numeric(14,2) not null default 0 check (budget >= 0),
++  avancement          integer not null default 0 check (avancement between 0 and 100),
++  statut              text not null default 'A planifier'
++    check (statut in ('A planifier','En cours','En pause','Terminer','Annuler')),
++  description         text,
++  -- Portail client : lien public /client/chantier?token=...
++  token_client        text not null unique
++    default replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''),
++  partage_client      boolean not null default false,
++  partage_avancement  boolean not null default true,
++  partage_factures    boolean not null default false,
++  created_at          timestamptz not null default now(),
++  check (date_fin is null or date_debut is null or date_fin >= date_debut)
++);
++create index chantiers_org_idx on public.chantiers (organization_id);
++create index chantiers_client_idx on public.chantiers (client_id);
++
++-- -----------------------------------------------------------------------------
++-- Numérotation des documents (DEV-0001, FAC-0001, AV-0001)
++-- -----------------------------------------------------------------------------
++create table public.document_counters (
++  organization_id  uuid not null references public.organizations (id) on delete cascade,
++  kind             text not null check (kind in ('DEV','FAC','AV')),
++  last_value       integer not null default 0,
++  primary key (organization_id, kind)
++);
++
++-- -----------------------------------------------------------------------------
++-- Devis, factures, avoirs, paiements
++-- `lignes` = tableau JSON : [{ id, designation, quantite, prixUnitaire, tauxTVA }]
++-- -----------------------------------------------------------------------------
++create table public.devis (
++  id                uuid primary key default gen_random_uuid(),
++  organization_id   uuid not null references public.organizations (id) on delete cascade,
++  numero            text not null,
++  client_id         uuid not null references public.clients (id),
++  chantier_id       uuid references public.chantiers (id) on delete set null,
++  chantier_nom      text not null default '',
++  date              date not null default current_date,
++  statut            text not null default 'Brouillon'
++    check (statut in ('Brouillon','Envoyé','Accepté','Refusé','Facturé')),
++  lignes            jsonb not null default '[]'::jsonb,
++  montant           numeric(14,2) not null default 0,   -- TTC, maintenu par trigger
++  notes             text not null default '',
++  -- Signature en ligne
++  signature_token   text not null unique
++    default replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''),
++  lien_expire_le    timestamptz default now() + interval '30 days',
++  signature_nom     text,
++  signe_le          timestamptz,
++  signature_ip      text,
++  created_at        timestamptz not null default now(),
++  unique (organization_id, numero)
++);
++create index devis_org_idx on public.devis (organization_id, created_at desc);
++create index devis_client_idx on public.devis (client_id);
++
++create table public.factures (
++  id                  uuid primary key default gen_random_uuid(),
++  organization_id     uuid not null references public.organizations (id) on delete cascade,
++  numero              text not null,
++  devis_id            uuid references public.devis (id) on delete set null,
++  devis_numero        text not null default '',
++  client_id           uuid not null references public.clients (id),
++  client_nom          text not null default '',
++  chantier_id         uuid references public.chantiers (id) on delete set null,
++  chantier_nom        text not null default '',
++  date                date not null default current_date,
++  date_echeance       date,
++  montant             numeric(14,2) not null default 0,   -- TTC, maintenu par trigger
++  statut              text not null default 'À payer'
++    check (statut in ('À payer','Payée','En retard')),
++  lignes              jsonb not null default '[]'::jsonb,
++  notes               text not null default '',
++  relance_envoyee_le  date,
++  created_at          timestamptz not null default now(),
++  unique (organization_id, numero)
++);
++create index factures_org_idx on public.factures (organization_id, created_at desc);
++create index factures_chantier_idx on public.factures (chantier_id);
++create index factures_client_idx on public.factures (client_id);
++
++create table public.avoirs (
++  id               uuid primary key default gen_random_uuid(),
++  organization_id  uuid not null references public.organizations (id) on delete cascade,
++  numero           text not null,
++  facture_id       uuid not null references public.factures (id),
++  client_id        uuid references public.clients (id),
++  client_nom       text not null default '',
++  date             date not null default current_date,
++  montant          numeric(14,2) not null check (montant > 0),
++  motif            text not null,
++  lignes           jsonb not null default '[]'::jsonb,
++  created_at       timestamptz not null default now(),
++  unique (organization_id, numero)
++);
++create index avoirs_org_idx on public.avoirs (organization_id);
++create index avoirs_facture_idx on public.avoirs (facture_id);
++
++create table public.paiements (
++  id               uuid primary key default gen_random_uuid(),
++  organization_id  uuid not null references public.organizations (id) on delete cascade,
++  facture_id       uuid not null references public.factures (id) on delete cascade,
++  montant          numeric(14,2) not null check (montant > 0),
++  date             date not null default current_date,
++  mode             text not null default 'Virement'
++    check (mode in ('Virement','Espèces','Chèque','Carte bancaire','Autre')),
++  reference        text not null default '',
++  created_at       timestamptz not null default now()
++);
++create index paiements_org_idx on public.paiements (organization_id, date desc);
++create index paiements_facture_idx on public.paiements (facture_id);
++
++-- -----------------------------------------------------------------------------
++-- Dépenses, pointages, stocks
++-- -----------------------------------------------------------------------------
++create table public.depenses (
++  id               uuid primary key default gen_random_uuid(),
++  organization_id  uuid not null references public.organizations (id) on delete cascade,
++  chantier_id      uuid not null references public.chantiers (id),
++  description      text not null,
++  categorie        text not null default 'Autre'
++    check (categorie in ('Matériaux','Main-d''oeuvre','Transport','Location de matériel','Sous-traitance','Autre')),
++  fournisseur      text not null default '',
++  montant          numeric(14,2) not null,              -- = montant_ttc (compatibilité)
++  montant_ht       numeric(14,2),
++  taux_tva         numeric(4,1) not null default 20 check (taux_tva in (0, 5.5, 10, 20)),
++  montant_tva      numeric(14,2),
++  montant_ttc      numeric(14,2),
++  date             date not null,
++  reference        text not null default '',
++  created_at       timestamptz not null default now()
++);
++create index depenses_org_idx on public.depenses (organization_id, date desc);
++create index depenses_chantier_idx on public.depenses (chantier_id);
++
++create table public.pointages (
++  id               uuid primary key default gen_random_uuid(),
++  organization_id  uuid not null references public.organizations (id) on delete cascade,
++  chantier_id      uuid not null references public.chantiers (id) on delete cascade,
++  user_id          uuid references auth.users (id) on delete set null,
++  user_nom         text not null default '',            -- copie dénormalisée (exports, portail client)
++  chantier_nom     text not null default '',            -- copie dénormalisée (export Excel)
++  date             date not null,
++  heures           numeric(5,2) not null check (heures > 0 and heures <= 24),
++  taux_horaire     numeric(10,2) not null default 0 check (taux_horaire >= 0),
++  description      text not null default '',
++  created_at       timestamptz not null default now()
++);
++create index pointages_org_idx on public.pointages (organization_id, date desc);
++create index pointages_chantier_idx on public.pointages (chantier_id);
++create index pointages_user_idx on public.pointages (user_id);
++
++create table public.materiaux (
++  id               uuid primary key default gen_random_uuid(),
++  organization_id  uuid not null references public.organizations (id) on delete cascade,
++  reference        text not null,
++  nom              text not null,
++  categorie        text not null default 'Autre'
++    check (categorie in ('Matériaux','Électricité','Plomberie','Peinture','Outillage','Équipement','Autre')),
++  unite            text not null default 'unité'
++    check (unite in ('unité','kg','tonne','m','m²','m³','litre','sac')),
++  fournisseur      text not null default '',
++  prix_unitaire    numeric(14,2) not null default 0 check (prix_unitaire >= 0),
++  stock_actuel     numeric(14,3) not null default 0,
++  seuil_alerte     numeric(14,3) not null default 0 check (seuil_alerte >= 0),
++  created_at       timestamptz not null default now(),
++  unique (organization_id, reference)
++);
++create index materiaux_org_idx on public.materiaux (organization_id);
++
++create table public.mouvements_stock (
++  id               uuid primary key default gen_random_uuid(),
++  organization_id  uuid not null references public.organizations (id) on delete cascade,
++  materiau_id      uuid references public.materiaux (id) on delete set null,
++  materiau_nom     text not null,
++  type             text not null check (type in ('Entrée','Sortie','Ajustement')),
++  quantite         numeric(14,3) not null check (quantite >= 0),
++  date             date not null default current_date,
++  chantier_id      uuid references public.chantiers (id) on delete set null,
++  chantier_nom     text not null default '',
++  reference        text not null default '',
++  notes            text not null default '',
++  created_by       uuid references auth.users (id) on delete set null,
++  created_at       timestamptz not null default now()
++);
++create index mouvements_stock_org_idx on public.mouvements_stock (organization_id, date desc);
++create index mouvements_stock_materiau_idx on public.mouvements_stock (materiau_id);
++
++-- -----------------------------------------------------------------------------
++-- Journal d'activité
++-- -----------------------------------------------------------------------------
++create table public.activity_logs (
++  id               uuid primary key default gen_random_uuid(),
++  organization_id  uuid not null references public.organizations (id) on delete cascade,
++  user_id          uuid references auth.users (id) on delete set null,
++  user_name        text,
++  action           text not null,
++  entity_type      text,
++  entity_id        text,
++  entity_label     text,
++  meta             jsonb not null default '{}'::jsonb,
++  created_at       timestamptz not null default now()
++);
++create index activity_logs_org_idx on public.activity_logs (organization_id, created_at desc);
+diff --git a/supabase/migrations/20261130000002_functions.sql b/supabase/migrations/20261130000002_functions.sql
+new file mode 100644
+index 0000000..2ab73bf
+--- /dev/null
++++ b/supabase/migrations/20261130000002_functions.sql
+@@ -0,0 +1,485 @@
++-- =============================================================================
++-- ChantierFlow — fonctions SQL, triggers et RPC appelées par l'application
++-- Les messages levés par `raise exception` (code P0001) sont affichés tels quels
++-- à l'utilisateur par messageRpc() (lib/api/documents.ts) : ils restent lisibles.
++-- =============================================================================
++
++-- -----------------------------------------------------------------------------
++-- Helpers utilisés par les politiques RLS (SECURITY DEFINER : pas de récursion
++-- sur organization_members)
++-- -----------------------------------------------------------------------------
++create or replace function public.is_org_member(p_org uuid)
++returns boolean
++language sql stable security definer set search_path = public as $$
++  select exists (
++    select 1 from public.organization_members
++    where organization_id = p_org and user_id = auth.uid()
++  );
++$$;
++
++create or replace function public.org_has_role(p_org uuid, p_roles text[])
++returns boolean
++language sql stable security definer set search_path = public as $$
++  select exists (
++    select 1 from public.organization_members
++    where organization_id = p_org and user_id = auth.uid() and role = any (p_roles)
++  );
++$$;
++
++-- Total TTC d'un tableau de lignes JSON (quantité × prix × (1 + TVA)).
++create or replace function public.total_ttc_lignes(p_lignes jsonb)
++returns numeric
++language sql immutable as $$
++  select coalesce(round(sum(
++    coalesce((v->>'quantite')::numeric, 0)
++    * coalesce((v->>'prixUnitaire')::numeric, 0)
++    * (1 + coalesce((v->>'tauxTVA')::numeric, 20) / 100)
++  ), 2), 0)
++  from jsonb_array_elements(
++    case when jsonb_typeof(p_lignes) = 'array' then p_lignes else '[]'::jsonb end
++  ) as l(v);
++$$;
++
++-- -----------------------------------------------------------------------------
++-- Triggers
++-- -----------------------------------------------------------------------------
++
++-- Création automatique du profil à l'inscription.
++create or replace function public.handle_new_user()
++returns trigger
++language plpgsql security definer set search_path = public as $$
++begin
++  insert into public.profiles (id, full_name)
++  values (new.id, nullif(new.raw_user_meta_data->>'full_name', ''))
++  on conflict (id) do nothing;
++  return new;
++end;
++$$;
++
++create trigger on_auth_user_created
++  after insert on auth.users
++  for each row execute function public.handle_new_user();
++
++-- Le nom affiché dans l'équipe suit le profil.
++create or replace function public.sync_member_name()
++returns trigger
++language plpgsql security definer set search_path = public as $$
++begin
++  if new.full_name is distinct from old.full_name then
++    update public.organization_members set full_name = new.full_name where user_id = new.id;
++  end if;
++  return new;
++end;
++$$;
++
++create trigger profiles_sync_member_name
++  after update of full_name on public.profiles
++  for each row execute function public.sync_member_name();
++
++-- Devis : montant TTC recalculé depuis les lignes.
++create or replace function public.devis_before_write()
++returns trigger
++language plpgsql as $$
++begin
++  new.montant := public.total_ttc_lignes(new.lignes);
++  return new;
++end;
++$$;
++
++create trigger devis_before_write
++  before insert or update of lignes on public.devis
++  for each row execute function public.devis_before_write();
++
++-- Factures : montant TTC, noms dénormalisés et échéance.
++create or replace function public.factures_before_write()
++returns trigger
++language plpgsql as $$
++declare
++  v_delai integer;
++begin
++  if tg_op = 'INSERT' or new.lignes is distinct from old.lignes then
++    new.montant := public.total_ttc_lignes(new.lignes);
++  end if;
++
++  if coalesce(new.client_nom, '') = '' and new.client_id is not null then
++    select coalesce(nullif(entreprise, ''), nom) into new.client_nom
++    from public.clients where id = new.client_id;
++    new.client_nom := coalesce(new.client_nom, '');
++  end if;
++
++  if coalesce(new.devis_numero, '') = '' and new.devis_id is not null then
++    select numero into new.devis_numero from public.devis where id = new.devis_id;
++    new.devis_numero := coalesce(new.devis_numero, '');
++  end if;
++
++  if new.date_echeance is null then
++    select delai_paiement into v_delai
++    from public.organization_settings where organization_id = new.organization_id;
++    new.date_echeance := new.date + coalesce(v_delai, 30);
++  end if;
++
++  return new;
++end;
++$$;
++
++create trigger factures_before_write
++  before insert or update on public.factures
++  for each row execute function public.factures_before_write();
++
++-- Pointages : copie du nom du salarié et du chantier.
++create or replace function public.pointages_before_write()
++returns trigger
++language plpgsql as $$
++begin
++  if coalesce(new.user_nom, '') = '' and new.user_id is not null then
++    select coalesce(m.full_name, '') into new.user_nom
++    from public.organization_members m
++    where m.organization_id = new.organization_id and m.user_id = new.user_id;
++    new.user_nom := coalesce(new.user_nom, '');
++  end if;
++
++  select nom into new.chantier_nom from public.chantiers where id = new.chantier_id;
++  new.chantier_nom := coalesce(new.chantier_nom, '');
++  return new;
++end;
++$$;
++
++create trigger pointages_before_write
++  before insert or update on public.pointages
++  for each row execute function public.pointages_before_write();
++
++-- -----------------------------------------------------------------------------
++-- Numérotation : DEV-0001, FAC-0001, AV-0001 (par entreprise)
++-- NB : le compteur avance même si l'insertion qui suit échoue → trous possibles.
++-- -----------------------------------------------------------------------------
++create or replace function public.next_document_number(p_org uuid, p_kind text)
++returns text
++language plpgsql security definer set search_path = public as $$
++declare
++  v_next integer;
++begin
++  if not public.is_org_member(p_org) then
++    raise exception 'Accès refusé.';
++  end if;
++  if p_kind not in ('DEV', 'FAC', 'AV') then
++    raise exception 'Type de document invalide.';
++  end if;
++
++  insert into public.document_counters (organization_id, kind, last_value)
++  values (p_org, p_kind, 1)
++  on conflict (organization_id, kind)
++  do update set last_value = public.document_counters.last_value + 1
++  returning last_value into v_next;
++
++  return p_kind || '-' || lpad(v_next::text, 4, '0');
++end;
++$$;
++
++-- -----------------------------------------------------------------------------
++-- Entreprises et équipe
++-- -----------------------------------------------------------------------------
++create or replace function public.create_organization(p_name text, p_sector text default 'general')
++returns uuid
++language plpgsql security definer set search_path = public as $$
++declare
++  v_user uuid := auth.uid();
++  v_name text := btrim(coalesce(p_name, ''));
++  v_org  uuid;
++  v_full text;
++begin
++  if v_user is null then
++    raise exception 'Connexion requise.';
++  end if;
++  if char_length(v_name) < 2 or char_length(v_name) > 150 then
++    raise exception 'Le nom doit contenir entre 2 et 150 caractères.';
++  end if;
++
++  select full_name into v_full from public.profiles where id = v_user;
++
++  -- Essai de 14 jours avec les limites du plan Pro (cf. lib/api/limites.ts).
++  insert into public.organizations (name, sector, essai_termine_le, created_by)
++  values (v_name, coalesce(p_sector, 'general'), now() + interval '14 days', v_user)
++  returning id into v_org;
++
++  insert into public.organization_members (organization_id, user_id, role, full_name)
++  values (v_org, v_user, 'owner', v_full);
++
++  insert into public.organization_settings (organization_id, nom)
++  values (v_org, v_name);
++
++  return v_org;
++end;
++$$;
++
++create or replace function public.inviter_membre(p_org uuid, p_email text, p_role text)
++returns uuid
++language plpgsql security definer set search_path = public as $$
++declare
++  v_email text := lower(btrim(coalesce(p_email, '')));
++  v_role  text := case when p_role = 'collaborateur' then 'collaborator' else p_role end;
++  v_id    uuid;
++begin
++  if not public.org_has_role(p_org, array['owner', 'admin']) then
++    raise exception 'Seul un propriétaire ou un administrateur peut inviter des membres.';
++  end if;
++  if v_role not in ('admin', 'manager', 'accountant', 'collaborator') then
++    raise exception 'Rôle invalide.';
++  end if;
++  if v_email !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then
++    raise exception 'Adresse e-mail invalide.';
++  end if;
++
++  if exists (
++    select 1 from public.organization_members m
++    join auth.users u on u.id = m.user_id
++    where m.organization_id = p_org and lower(u.email) = v_email
++  ) then
++    raise exception 'Cette personne fait déjà partie de l''équipe.';
++  end if;
++
++  -- Une seule invitation en attente par adresse : on la remplace.
++  delete from public.invitations
++  where organization_id = p_org and lower(email) = v_email and accepted_at is null;
++
++  insert into public.invitations (organization_id, email, role, invited_by)
++  values (p_org, v_email, v_role, auth.uid())
++  returning id into v_id;
++
++  return v_id;
++end;
++$$;
++
++create or replace function public.accepter_invitation(p_token text)
++returns jsonb
++language plpgsql security definer set search_path = public as $$
++declare
++  v_user  uuid := auth.uid();
++  v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
++  v_inv   public.invitations;
++  v_full  text;
++begin
++  if v_user is null then
++    raise exception 'Connexion requise.';
++  end if;
++
++  select * into v_inv from public.invitations where token = p_token for update;
++  if not found then
++    raise exception 'Invitation introuvable.';
++  end if;
++  if v_inv.accepted_at is not null then
++    raise exception 'Cette invitation a déjà été utilisée.';
++  end if;
++  if v_inv.expires_at < now() then
++    raise exception 'Cette invitation a expiré.';
++  end if;
++  if lower(v_inv.email) <> v_email then
++    raise exception 'Cette invitation est destinée à une autre adresse e-mail.';
++  end if;
++
++  select full_name into v_full from public.profiles where id = v_user;
++
++  insert into public.organization_members (organization_id, user_id, role, full_name)
++  values (v_inv.organization_id, v_user, v_inv.role, v_full)
++  on conflict (organization_id, user_id) do nothing;
++
++  update public.invitations set accepted_at = now() where id = v_inv.id;
++
++  return jsonb_build_object('organizationId', v_inv.organization_id, 'role', v_inv.role);
++end;
++$$;
++
++create or replace function public.supprimer_mon_compte()
++returns void
++language plpgsql security definer set search_path = public as $$
++declare
++  v_user uuid := auth.uid();
++  r      record;
++begin
++  if v_user is null then
++    raise exception 'Connexion requise.';
++  end if;
++
++  for r in
++    select organization_id from public.organization_members
++    where user_id = v_user and role = 'owner'
++  loop
++    if exists (
++      select 1 from public.organization_members
++      where organization_id = r.organization_id and user_id <> v_user
++    ) then
++      raise exception 'Vous êtes propriétaire d''une entreprise qui compte d''autres membres. Retirez-les avant de supprimer votre compte.';
++    end if;
++    delete from public.organizations where id = r.organization_id;
++  end loop;
++
++  delete from public.organization_members where user_id = v_user;
++  delete from public.profiles where id = v_user;
++  -- L'utilisateur Auth est supprimé ensuite par la route API (clé service_role).
++end;
++$$;
++
++-- -----------------------------------------------------------------------------
++-- Devis
++-- -----------------------------------------------------------------------------
++create or replace function public.changer_statut_devis(p_devis_id uuid, p_statut text)
++returns void
++language plpgsql security definer set search_path = public as $$
++declare
++  v_devis public.devis;
++begin
++  if p_statut not in ('Brouillon', 'Envoyé', 'Accepté', 'Refusé') then
++    raise exception 'Statut invalide.';
++  end if;
++
++  select * into v_devis from public.devis where id = p_devis_id for update;
++  if not found or not public.org_has_role(
++    v_devis.organization_id, array['owner', 'admin', 'manager', 'collaborator']
++  ) then
++    raise exception 'Devis introuvable ou accès refusé.';
++  end if;
++
++  if v_devis.statut = 'Facturé' then
++    raise exception 'Ce devis a déjà été facturé : son statut ne peut plus changer.';
++  end if;
++
++  update public.devis set statut = p_statut where id = p_devis_id;
++end;
++$$;
++
++-- Appelée par le client, sans compte (page /signer) : exécutable par `anon`.
++create or replace function public.signer_devis(p_token text, p_nom text, p_ip text default '')
++returns jsonb
++language plpgsql security definer set search_path = public as $$
++declare
++  v_devis public.devis;
++  v_nom   text := btrim(coalesce(p_nom, ''));
++begin
++  if coalesce(p_token, '') = '' then
++    raise exception 'Lien de signature invalide.';
++  end if;
++  if char_length(v_nom) < 2 then
++    raise exception 'Votre nom complet est requis pour signer.';
++  end if;
++
++  select * into v_devis from public.devis where signature_token = p_token for update;
++  if not found then
++    raise exception 'Devis introuvable ou lien invalide.';
++  end if;
++  if v_devis.lien_expire_le is not null and v_devis.lien_expire_le < now() then
++    raise exception 'Ce lien de signature a expiré.';
++  end if;
++  if v_devis.signe_le is not null or v_devis.statut in ('Accepté', 'Facturé') then
++    raise exception 'Ce devis a déjà été signé.';
++  end if;
++  if v_devis.statut = 'Refusé' then
++    raise exception 'Ce devis a été refusé et ne peut plus être signé.';
++  end if;
++
++  update public.devis
++  set statut = 'Accepté', signature_nom = v_nom, signe_le = now(), signature_ip = nullif(p_ip, '')
++  where id = v_devis.id;
++
++  return jsonb_build_object('statut', 'Accepté', 'signatureNom', v_nom, 'signeLe', now());
++end;
++$$;
++
++-- -----------------------------------------------------------------------------
++-- Paiements
++-- -----------------------------------------------------------------------------
++create or replace function public.enregistrer_paiement(
++  p_facture_id uuid, p_montant numeric, p_date date, p_mode text, p_reference text default ''
++)
++returns uuid
++language plpgsql security definer set search_path = public as $$
++declare
++  v_facture public.factures;
++  v_deja    numeric;
++  v_id      uuid;
++begin
++  select * into v_facture from public.factures where id = p_facture_id for update;
++  if not found or not public.org_has_role(
++    v_facture.organization_id, array['owner', 'admin', 'manager', 'accountant']
++  ) then
++    raise exception 'Facture introuvable ou accès refusé.';
++  end if;
++
++  if p_montant is null or p_montant <= 0 then
++    raise exception 'Le montant doit être supérieur à zéro.';
++  end if;
++
++  select coalesce(sum(montant), 0) into v_deja
++  from public.paiements where facture_id = p_facture_id;
++
++  if v_deja + p_montant > v_facture.montant + 0.01 then
++    raise exception 'Le paiement dépasse le reste à payer (% €).', round(v_facture.montant - v_deja, 2);
++  end if;
++
++  insert into public.paiements (organization_id, facture_id, montant, date, mode, reference)
++  values (v_facture.organization_id, p_facture_id, round(p_montant, 2), p_date, p_mode, coalesce(p_reference, ''))
++  returning id into v_id;
++
++  if v_deja + p_montant >= v_facture.montant - 0.01 then
++    update public.factures set statut = 'Payée' where id = p_facture_id;
++  end if;
++
++  return v_id;
++end;
++$$;
++
++-- -----------------------------------------------------------------------------
++-- Stocks
++-- Entrée : + quantité · Sortie : − quantité · Ajustement : le stock devient la quantité saisie
++-- -----------------------------------------------------------------------------
++create or replace function public.enregistrer_mouvement_stock(
++  p_materiau_id uuid, p_type text, p_quantite numeric, p_date date,
++  p_chantier_id uuid default null, p_reference text default '', p_notes text default ''
++)
++returns uuid
++language plpgsql security definer set search_path = public as $$
++declare
++  v_mat      public.materiaux;
++  v_chantier text := '';
++  v_id       uuid;
++begin
++  select * into v_mat from public.materiaux where id = p_materiau_id for update;
++  if not found or not public.is_org_member(v_mat.organization_id) then
++    raise exception 'Matériau introuvable ou accès refusé.';
++  end if;
++
++  if p_type not in ('Entrée', 'Sortie', 'Ajustement') then
++    raise exception 'Type de mouvement invalide.';
++  end if;
++  if p_quantite is null or p_quantite < 0 or (p_type <> 'Ajustement' and p_quantite = 0) then
++    raise exception 'Quantité invalide.';
++  end if;
++
++  if p_chantier_id is not null then
++    select nom into v_chantier from public.chantiers
++    where id = p_chantier_id and organization_id = v_mat.organization_id;
++    if not found then
++      raise exception 'Chantier introuvable.';
++    end if;
++  end if;
++
++  if p_type = 'Entrée' then
++    update public.materiaux set stock_actuel = stock_actuel + p_quantite where id = v_mat.id;
++  elsif p_type = 'Sortie' then
++    if v_mat.stock_actuel - p_quantite < 0 then
++      raise exception 'Stock insuffisant : % disponible(s).', v_mat.stock_actuel;
++    end if;
++    update public.materiaux set stock_actuel = stock_actuel - p_quantite where id = v_mat.id;
++  else
++    update public.materiaux set stock_actuel = p_quantite where id = v_mat.id;
++  end if;
++
++  insert into public.mouvements_stock
++    (organization_id, materiau_id, materiau_nom, type, quantite, date,
++     chantier_id, chantier_nom, reference, notes, created_by)
++  values
++    (v_mat.organization_id, v_mat.id, v_mat.nom, p_type, p_quantite, p_date,
++     p_chantier_id, coalesce(v_chantier, ''), coalesce(p_reference, ''), coalesce(p_notes, ''), auth.uid())
++  returning id into v_id;
++
++  return v_id;
++end;
++$$;
+diff --git a/supabase/migrations/20261130000003_rls.sql b/supabase/migrations/20261130000003_rls.sql
+new file mode 100644
+index 0000000..8164cc2
+--- /dev/null
++++ b/supabase/migrations/20261130000003_rls.sql
+@@ -0,0 +1,183 @@
++-- =============================================================================
++-- ChantierFlow — Row Level Security et droits
++-- Principe : chaque ligne appartient à une entreprise (organization_id) et seuls
++-- ses membres y accèdent. Les rôles fins sont aussi vérifiés dans les routes API ;
++-- ici on pose un second verrou côté base.
++-- Rôles : owner · admin · manager · accountant · collaborator
++-- =============================================================================
++
++-- Rien n'est exposé à `anon` par défaut.
++revoke all on all tables in schema public from anon;
++revoke all on all sequences in schema public from anon;
++
++-- Activer RLS partout.
++do $$
++declare t text;
++begin
++  foreach t in array array[
++    'profiles','organizations','organization_members','invitations','organization_settings',
++    'clients','chantiers','document_counters','devis','factures','avoirs','paiements',
++    'depenses','pointages','materiaux','mouvements_stock','activity_logs'
++  ] loop
++    execute format('alter table public.%I enable row level security', t);
++  end loop;
++end $$;
++
++-- Lecture : tout membre de l'entreprise lit les données de son entreprise.
++do $$
++declare t text;
++begin
++  foreach t in array array[
++    'organization_settings','clients','chantiers','devis','factures','avoirs','paiements',
++    'depenses','pointages','materiaux','mouvements_stock','activity_logs','organization_members'
++  ] loop
++    execute format(
++      'create policy "membres : lecture" on public.%I for select to authenticated
++         using (public.is_org_member(organization_id))', t);
++  end loop;
++end $$;
++
++-- ---- profiles : chacun gère son propre profil ----
++create policy "profil : lecture" on public.profiles for select to authenticated
++  using (id = auth.uid());
++create policy "profil : modification" on public.profiles for update to authenticated
++  using (id = auth.uid()) with check (id = auth.uid());
++
++-- ---- organizations : lecture membres ; modification limitée (voir GRANT plus bas) ----
++create policy "entreprise : lecture" on public.organizations for select to authenticated
++  using (public.is_org_member(id));
++create policy "entreprise : modification" on public.organizations for update to authenticated
++  using (public.org_has_role(id, array['owner','admin']))
++  with check (public.org_has_role(id, array['owner','admin']));
++
++-- ---- organization_members : création via RPC uniquement ----
++create policy "équipe : changer un rôle" on public.organization_members for update to authenticated
++  using (public.org_has_role(organization_id, array['owner','admin']) and role <> 'owner')
++  with check (role <> 'owner');
++create policy "équipe : retirer un membre" on public.organization_members for delete to authenticated
++  using (public.org_has_role(organization_id, array['owner','admin']) and role <> 'owner');
++
++-- ---- invitations : visibles par owner/admin, créées via inviter_membre() ----
++create policy "invitations : lecture" on public.invitations for select to authenticated
++  using (public.org_has_role(organization_id, array['owner','admin']));
++create policy "invitations : suppression" on public.invitations for delete to authenticated
++  using (public.org_has_role(organization_id, array['owner','admin']));
++
++-- ---- organization_settings ----
++create policy "réglages : création" on public.organization_settings for insert to authenticated
++  with check (public.org_has_role(organization_id, array['owner','admin']));
++create policy "réglages : modification" on public.organization_settings for update to authenticated
++  using (public.org_has_role(organization_id, array['owner','admin']))
++  with check (public.org_has_role(organization_id, array['owner','admin']));
++create policy "réglages : suppression" on public.organization_settings for delete to authenticated
++  using (public.org_has_role(organization_id, array['owner','admin']));
++
++-- ---- Données opérationnelles : tout membre écrit, suppression réservée à la direction ----
++do $$
++declare t text;
++begin
++  foreach t in array array['clients','chantiers','depenses','materiaux'] loop
++    execute format(
++      'create policy "membres : création" on public.%I for insert to authenticated
++         with check (public.is_org_member(organization_id))', t);
++    execute format(
++      'create policy "membres : modification" on public.%I for update to authenticated
++         using (public.is_org_member(organization_id))
++         with check (public.is_org_member(organization_id))', t);
++    execute format(
++      'create policy "direction : suppression" on public.%I for delete to authenticated
++         using (public.org_has_role(organization_id, array[''owner'',''admin'',''manager'']))', t);
++  end loop;
++end $$;
++
++-- ---- Devis ----
++create policy "devis : création" on public.devis for insert to authenticated
++  with check (public.org_has_role(organization_id, array['owner','admin','manager','collaborator']));
++create policy "devis : modification" on public.devis for update to authenticated
++  using (public.org_has_role(organization_id, array['owner','admin','manager','collaborator']))
++  with check (public.org_has_role(organization_id, array['owner','admin','manager','collaborator']));
++create policy "devis : suppression" on public.devis for delete to authenticated
++  using (public.org_has_role(organization_id, array['owner','admin','manager']));
++
++-- ---- Factures (jamais supprimables : obligation de conservation) ----
++create policy "factures : création" on public.factures for insert to authenticated
++  with check (public.org_has_role(organization_id, array['owner','admin','manager','collaborator']));
++create policy "factures : modification" on public.factures for update to authenticated
++  using (public.org_has_role(organization_id, array['owner','admin','manager','accountant']))
++  with check (public.org_has_role(organization_id, array['owner','admin','manager','accountant']));
++
++-- ---- Avoirs ----
++create policy "avoirs : création" on public.avoirs for insert to authenticated
++  with check (public.org_has_role(organization_id, array['owner','admin','manager','accountant']));
++create policy "avoirs : suppression" on public.avoirs for delete to authenticated
++  using (public.org_has_role(organization_id, array['owner','admin']));
++
++-- ---- Paiements, mouvements de stock : écriture via RPC uniquement ----
++-- (pas de politique d'écriture ⇒ refusé en direct)
++
++-- ---- Pointages : chacun saisit les siens, la direction gère ceux de l'équipe ----
++create policy "pointages : création" on public.pointages for insert to authenticated
++  with check (
++    public.org_has_role(organization_id, array['owner','admin','manager'])
++    or (user_id = auth.uid() and public.is_org_member(organization_id))
++  );
++create policy "pointages : modification" on public.pointages for update to authenticated
++  using (
++    public.org_has_role(organization_id, array['owner','admin','manager'])
++    or (user_id = auth.uid() and public.is_org_member(organization_id))
++  )
++  with check (
++    public.org_has_role(organization_id, array['owner','admin','manager'])
++    or (user_id = auth.uid() and public.is_org_member(organization_id))
++  );
++create policy "pointages : suppression" on public.pointages for delete to authenticated
++  using (
++    public.org_has_role(organization_id, array['owner','admin','manager'])
++    or (user_id = auth.uid() and public.is_org_member(organization_id))
++  );
++
++-- ---- Journal d'activité ----
++create policy "journal : écriture" on public.activity_logs for insert to authenticated
++  with check (public.is_org_member(organization_id) and user_id = auth.uid());
++
++-- document_counters : aucune politique ⇒ accessible uniquement via next_document_number().
++
++-- =============================================================================
++-- Droits par colonne / par table
++-- =============================================================================
++
++-- L'abonnement (plan, statut, Stripe…) ne doit JAMAIS être modifiable par un
++-- utilisateur : seul le webhook Stripe (clé service_role) l'écrit.
++revoke insert, update, delete on public.organizations from authenticated;
++grant update (name, sector, stripe_customer_id) on public.organizations to authenticated;
++-- ⚠ stripe_customer_id est écrit par /api/stripe/checkout avec le client utilisateur.
++--   Idéalement, passer cette écriture côté serveur avec la clé service_role puis
++--   retirer stripe_customer_id de la liste ci-dessus.
++
++-- Membres et invitations : création uniquement via les fonctions SQL.
++revoke insert on public.organization_members from authenticated;
++revoke insert on public.invitations from authenticated;
++revoke update on public.organization_members from authenticated;
++grant update (role) on public.organization_members to authenticated;
++
++-- =============================================================================
++-- Droits d'exécution des fonctions
++-- =============================================================================
++revoke execute on all functions in schema public from public, anon;
++
++grant execute on function
++  public.is_org_member(uuid),
++  public.org_has_role(uuid, text[]),
++  public.total_ttc_lignes(jsonb),
++  public.next_document_number(uuid, text),
++  public.create_organization(text, text),
++  public.inviter_membre(uuid, text, text),
++  public.accepter_invitation(text),
++  public.supprimer_mon_compte(),
++  public.changer_statut_devis(uuid, text),
++  public.enregistrer_paiement(uuid, numeric, date, text, text),
++  public.enregistrer_mouvement_stock(uuid, text, numeric, date, uuid, text, text)
++to authenticated;
++
++-- La signature d'un devis se fait sans compte (lien envoyé au client).
++grant execute on function public.signer_devis(text, text, text) to anon, authenticated;
+diff --git a/supabase/migrations/20261130000004_public_token_access.sql b/supabase/migrations/20261130000004_public_token_access.sql
+new file mode 100644
+index 0000000..089122d
+--- /dev/null
++++ b/supabase/migrations/20261130000004_public_token_access.sql
+@@ -0,0 +1,99 @@
++-- =============================================================================
++-- ChantierFlow — accès public par jeton (sans compte)
++--
++-- Les pages /signer et /client/chantier sont ouvertes à des clients non connectés.
++-- Avec RLS, le rôle `anon` ne peut rien lire directement. Plutôt que d'ouvrir les
++-- tables `devis` / `chantiers` à tout le monde (ce qui permettrait de les lister),
++-- on expose deux fonctions qui ne renvoient QUE la ligne correspondant au jeton.
++--
++-- ⚠ Il faut adapter deux routes pour les utiliser :
++--     src/app/api/devis/public/route.ts     → supabase.rpc("get_devis_public",   { p_token })
++--     src/app/api/client/chantier/route.ts  → supabase.rpc("get_chantier_public", { p_token })
++-- (ou bien y utiliser le client service_role côté serveur).
++-- =============================================================================
++
++create or replace function public.get_devis_public(p_token text)
++returns jsonb
++language sql stable security definer set search_path = public as $$
++  select jsonb_build_object(
++    'id',             d.id,
++    'numero',         d.numero,
++    'date',           d.date,
++    'statut',         d.statut,
++    'lignes',         d.lignes,
++    'signature_nom',  d.signature_nom,
++    'signe_le',       d.signe_le,
++    'lien_expire_le', d.lien_expire_le,
++    'client', jsonb_build_object(
++      'nom', c.nom, 'entreprise', c.entreprise, 'email', c.email,
++      'telephone', c.telephone, 'adresse', c.adresse
++    ),
++    'entreprise', jsonb_build_object(
++      'nom',               coalesce(nullif(s.nom, ''), o.name),
++      'adresse',           s.adresse,
++      'ville',             s.ville,
++      'telephone',         s.telephone,
++      'email',             s.email,
++      'couleur',           coalesce(s.couleur, '#0F172A'),
++      'identifiant_legal', s.identifiant_legal,
++      'numero_tva',        s.numero_tva
++    )
++  )
++  from public.devis d
++  join public.clients c on c.id = d.client_id
++  join public.organizations o on o.id = d.organization_id
++  left join public.organization_settings s on s.organization_id = d.organization_id
++  where p_token is not null and p_token <> '' and d.signature_token = p_token;
++$$;
++
++create or replace function public.get_chantier_public(p_token text)
++returns jsonb
++language sql stable security definer set search_path = public as $$
++  select jsonb_build_object(
++    'id',                 ch.id,
++    'nom',                ch.nom,
++    'adresse',            ch.adresse,
++    'date_debut',         ch.date_debut,
++    'date_fin',           ch.date_fin,
++    'budget',             ch.budget,
++    'avancement',         ch.avancement,
++    'statut',             ch.statut,
++    'description',        ch.description,
++    'partage_client',     ch.partage_client,
++    'partage_avancement', ch.partage_avancement,
++    'partage_factures',   ch.partage_factures,
++    'client', jsonb_build_object('nom', c.nom, 'entreprise', c.entreprise),
++    'entreprise', jsonb_build_object(
++      'nom',       coalesce(nullif(s.nom, ''), o.name),
++      'telephone', s.telephone,
++      'email',     s.email,
++      'couleur',   coalesce(s.couleur, '#0F172A'),
++      'adresse',   s.adresse,
++      'ville',     s.ville
++    ),
++    'factures', case when ch.partage_factures then coalesce((
++        select jsonb_agg(
++                 jsonb_build_object('numero', f.numero, 'date', f.date, 'montant', f.montant, 'statut', f.statut)
++                 order by f.date desc)
++        from public.factures f where f.chantier_id = ch.id
++      ), '[]'::jsonb) else '[]'::jsonb end,
++    'pointages', coalesce((
++        select jsonb_agg(to_jsonb(x))
++        from (
++          select p.date, p.heures, p.description, p.user_nom
++          from public.pointages p
++          where p.chantier_id = ch.id
++          order by p.date desc
++          limit 50
++        ) x
++      ), '[]'::jsonb)
++  )
++  from public.chantiers ch
++  left join public.clients c on c.id = ch.client_id
++  join public.organizations o on o.id = ch.organization_id
++  left join public.organization_settings s on s.organization_id = ch.organization_id
++  where p_token is not null and p_token <> '' and ch.token_client = p_token and ch.partage_client;
++$$;
++
++revoke execute on function public.get_devis_public(text), public.get_chantier_public(text) from public;
++grant execute on function public.get_devis_public(text), public.get_chantier_public(text) to anon, authenticated;
+-- 
+2.43.0
+
