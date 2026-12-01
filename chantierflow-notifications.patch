@@ -1,0 +1,384 @@
+From dd0a1fd5376da75be1f49ce27bf8333c1d3185f0 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 10:40:38 +0000
+Subject: [PATCH] =?UTF-8?q?Notifications=20:=20r=C3=A9ponse=20API,=20stock?=
+ =?UTF-8?q?s=20bas,=20compte=20des=20devis,=20=C3=A9tat=20lu=20;=20affiche?=
+ =?UTF-8?q?r=20la=20cloche?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ src/app/api/notifications/route.test.ts | 89 +++++++++++++++++++++++++
+ src/app/api/notifications/route.ts      | 35 +++++-----
+ src/components/NotificationBell.tsx     | 12 ++--
+ src/components/app-shell.tsx            |  3 +-
+ src/hooks/useNotifications.ts           | 33 +++++++--
+ src/lib/notifications.test.ts           | 30 +++++++++
+ src/lib/notifications.ts                | 14 ++++
+ 7 files changed, 187 insertions(+), 29 deletions(-)
+ create mode 100644 src/app/api/notifications/route.test.ts
+ create mode 100644 src/lib/notifications.test.ts
+ create mode 100644 src/lib/notifications.ts
+
+diff --git a/src/app/api/notifications/route.test.ts b/src/app/api/notifications/route.test.ts
+new file mode 100644
+index 0000000..96e6ea6
+--- /dev/null
++++ b/src/app/api/notifications/route.test.ts
+@@ -0,0 +1,89 @@
++import { beforeEach, describe, expect, it, vi } from "vitest";
++
++type Resultat = { data?: unknown; count?: number | null };
++const etat = vi.hoisted(() => ({ resultats: {} as Record<string, Resultat> }));
++
++// Faux client Supabase : n'importe quelle chaîne .select().eq()… se résout avec le résultat de la table.
++vi.mock("../../../lib/api/context", () => {
++  const constructeur = (r: Resultat): unknown =>
++    new Proxy({}, {
++      get: (_cible, prop) =>
++        prop === "then" ? (ok: (v: Resultat) => unknown) => ok(r) : () => constructeur(r),
++    });
++  return {
++    isResponse: () => false,
++    getAuthContext: async () => ({
++      organizationId: "org-1",
++      role: "owner",
++      supabase: { from: (table: string) => constructeur(etat.resultats[table] ?? {}) },
++    }),
++  };
++});
++
++import { GET } from "./route";
++
++type Notif = { id: string; type: string; message: string };
++const lire = async () => ((await (await GET()).json()) as { notifications: Notif[] }).notifications;
++
++beforeEach(() => {
++  etat.resultats = { organizations: { data: { plan: "business" } } };
++});
++
++describe("GET /api/notifications", () => {
++  // Régression : la clé de la réponse était « notifcations » (faute de frappe) et la cloche restait vide.
++  it("répond avec la clé « notifications »", async () => {
++    const json = (await (await GET()).json()) as Record<string, unknown>;
++    expect(Object.keys(json)).toEqual(["notifications"]);
++    expect(Array.isArray(json.notifications)).toBe(true);
++  });
++
++  it("signale les factures en retard avec le nom du client", async () => {
++    etat.resultats.factures = { data: [{ id: "f1", numero: "FAC-0001", client: { nom: "Dupont" } }] };
++    const [n] = await lire();
++    expect(n).toMatchObject({ id: "facture-retard-f1", type: "facture_en_retard" });
++    expect(n.message).toContain("FAC-0001");
++    expect(n.message).toContain("Dupont");
++  });
++
++  it("accepte la jointure client renvoyée sous forme de tableau", async () => {
++    etat.resultats.factures = { data: [{ id: "f1", numero: "FAC-1", client: [{ nom: "Martin" }] }] };
++    expect((await lire())[0].message).toContain("Martin");
++  });
++
++  it("annonce le vrai nombre de devis sans réponse (pas seulement 3)", async () => {
++    etat.resultats.devis = { count: 42 };
++    const n = (await lire()).find((x) => x.type === "devis_expire");
++    expect(n?.message).toContain("42 devis");
++  });
++
++  it("n'annonce aucun devis sans réponse quand il n'y en a pas", async () => {
++    etat.resultats.devis = { count: 0 };
++    expect((await lire()).some((x) => x.type === "devis_expire")).toBe(false);
++  });
++
++  // Régression : seuls les 10 premiers matériaux étaient examinés.
++  it("compte tous les stocks bas, y compris au-delà des 10 premiers matériaux", async () => {
++    etat.resultats.materiaux = {
++      data: [
++        ...Array.from({ length: 12 }, () => ({ stock_actuel: 10, seuil_alerte: 5 })),
++        ...Array.from({ length: 8 }, () => ({ stock_actuel: 1, seuil_alerte: 5 })),
++      ],
++    };
++    const n = (await lire()).find((x) => x.type === "stock_bas");
++    expect(n?.message).toContain("8 matériau(x)");
++  });
++
++  it("prévient quand la limite du plan gratuit approche (80 %)", async () => {
++    etat.resultats.organizations = { data: { plan: "gratuit" } };
++    etat.resultats.clients = { count: 4 };   // 4/5 clients
++    etat.resultats.chantiers = { count: 1 };
++    const n = await lire();
++    expect(n.map((x) => x.id)).toContain("limite-clients");
++    expect(n.map((x) => x.id)).not.toContain("limite-chantiers");
++  });
++
++  it("ne prévient jamais pour le plan business (illimité)", async () => {
++    etat.resultats.clients = { count: 99999 };
++    expect((await lire()).some((x) => x.type === "limite_plan")).toBe(false);
++  });
++});
+diff --git a/src/app/api/notifications/route.ts b/src/app/api/notifications/route.ts
+index 975230b..7fd1f29 100644
+--- a/src/app/api/notifications/route.ts
++++ b/src/app/api/notifications/route.ts
+@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
+ import { getAuthContext, isResponse } from "../../../lib/api/context";
+ 
+ import {PLANS, type NomPlan } from "../../../lib/stripe";
++import { stocksSousSeuil } from "../../../lib/notifications";
+ 
+ export async function GET(){
+     const ctx = await getAuthContext();
+      if (isResponse(ctx)) return ctx.response;
+ 
+-    const notifcations: Array<{
++    const notifications: Array<{
+         id: string;
+         type: string;
+         titre: string;
+@@ -32,7 +33,7 @@ export async function GET(){
+     for(const f of facturesRetard ??[]) {
+         const client = (Array.isArray(f.client) ? f.client[0] : f.client) as { nom?: string } | null | undefined;
+         const clientNom = client?.nom ?? "Client inconnu";
+-        notifcations.push({
++        notifications.push({
+             id: `facture-retard-${f.id}`,
+             type: "facture_en_retard",
+             titre: "Facture en retard",
+@@ -48,20 +49,19 @@ export async function GET(){
+ 
+     const il_y_a_30j = new Date(maintenant);
+     il_y_a_30j.setDate(il_y_a_30j.getDate() - 30);
+-    const { data: devisExpires } = await ctx.supabase
++    const { count: nbDevisExpires } = await ctx.supabase
+     .from("devis")
+-    .select("id, numero")
++    .select("id", { count: "exact", head: true })
+     .eq("organization_id", ctx.organizationId)
+     .eq("statut", "Envoyé")
+-    .lt("date", il_y_a_30j.toISOString().split("T")[0])
+-    .limit(3);
++    .lt("date", il_y_a_30j.toISOString().split("T")[0]);
+ 
+-    if((devisExpires ?? []).length > 0){
+-        notifcations.push({
++    if((nbDevisExpires ?? 0) > 0){
++        notifications.push({
+             id: `devis-expires-${aujd}`,
+             type: "devis_expire",
+             titre: "Devis sans réponse",
+-            message: `${devisExpires!.length} devis envoyé(s) il y a plus de 30 jours sans réponse.`,
++            message: `${nbDevisExpires} devis envoyé(s) il y a plus de 30 jours sans réponse.`,
+             lu: false,
+             lien: "/devis",
+             createdAt: maintenant.toISOString(),
+@@ -88,7 +88,7 @@ export async function GET(){
+             .eq("organization_id", ctx.organizationId);
+         
+         if (count !== null && count/ limite >= 0.8) {
+-            notifcations.push({
++            notifications.push({
+                 id: `limite-${table}`,
+                 type: "limite_plan",
+                 titre: "Limite plan approchée",
+@@ -106,15 +106,14 @@ export async function GET(){
+         .select("id, nom, stock_actuel, seuil_alerte")
+         .eq("organization_id", ctx.organizationId)
+         .gt("seuil_alerte", 0)
+-        .limit(10);
+-    
+-    const alertesStock = (stocksBas ?? []).filter(
+-        (m: { stock_actuel: number | string; seuil_alerte: number | string }) =>
+-            Number(m.stock_actuel) <= Number(m.seuil_alerte)
+-    );
++        .limit(1000);
++
++    // La comparaison stock/seuil se fait ici (PostgREST ne compare pas deux colonnes) :
++    // il faut donc examiner TOUS les matériaux suivis, pas seulement les premiers.
++    const alertesStock = stocksSousSeuil(stocksBas);
+ 
+     if (alertesStock.length > 0){
+-        notifcations.push({
++        notifications.push({
+             id: `stock-bas-${aujd}`,
+             type: "stock_bas",
+             titre: "Stock faible",
+@@ -126,7 +125,7 @@ export async function GET(){
+         });
+     }
+ 
+-    return NextResponse.json({notifcations});
++    return NextResponse.json({notifications});
+ 
+ 
+ 
+diff --git a/src/components/NotificationBell.tsx b/src/components/NotificationBell.tsx
+index bc9642a..bc3c09b 100644
+--- a/src/components/NotificationBell.tsx
++++ b/src/components/NotificationBell.tsx
+@@ -4,11 +4,11 @@ import { useState, useRef, useEffect } from "react";
+ import { useNotifications, type Notification } from "../hooks/useNotifications";
+  
+ const ICONES: Record<string, string> = {
+-  facture_en_retard: "??",
+-  devis_expire: "??",
+-  stock_bas: "??",
+-  paiement_reçu: "??",
+-  limite_plan: "??",
++  facture_en_retard: "⚠️",
++  devis_expire: "⏳",
++  stock_bas: "📦",
++  paiement_reçu: "💰",
++  limite_plan: "📈",
+ };
+  
+ export default function NotificationBell() {
+@@ -63,7 +63,7 @@ export default function NotificationBell() {
+           <div className="max-h-96 overflow-y-auto">
+             {notifications.length === 0 ? (
+               <p className="p-6 text-center text-sm text-[#94A3B8]">
+-                Aucune notification ??
++                Aucune notification
+               </p>
+             ) : (
+               notifications.map((notif) => (
+diff --git a/src/components/app-shell.tsx b/src/components/app-shell.tsx
+index 56b6446..d0aed20 100644
+--- a/src/components/app-shell.tsx
++++ b/src/components/app-shell.tsx
+@@ -2,6 +2,7 @@
+ import Link from "next/link";
+ import { usePathname } from "next/navigation";
+ import { useEffect, useState, type ReactNode } from "react";
++import NotificationBell from "./NotificationBell";
+ import { Activity, BarChart3, CalendarDays, ClipboardList, CreditCard, FileText, HardHat, LayoutDashboard, Menu, Package, RotateCcw, Settings, Users, Wallet, X, UserRound, Wrench, Clock3 } from "lucide-react";
+ 
+ type EspaceTravail = {
+@@ -124,7 +125,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
+       <div className="main-content">
+         <header className="topbar">
+           <div className="topbar-left"><button className="mobile-menu-toggle" onClick={() => setMenuOuvert(true)} aria-label="Ouvrir le menu"><Menu size={21} /></button><p className="breadcrumb"><span className="breadcrumb-brand">Enit</span><span aria-hidden="true">/</span><strong>{pageActuelle}</strong></p></div>
+-          <div className="topbar-actions"><div className="demo-pill"><span aria-hidden="true" />{chargementEspace ? "Connexion…" : espace ? "Espace professionnel" : "Espace de gestion"}</div><div className="top-avatar" title={nomUtilisateur} aria-label={nomUtilisateur}>{initiales(nomUtilisateur)}</div></div>
++          <div className="topbar-actions"><NotificationBell /><div className="demo-pill"><span aria-hidden="true" />{chargementEspace ? "Connexion…" : espace ? "Espace professionnel" : "Espace de gestion"}</div><div className="top-avatar" title={nomUtilisateur} aria-label={nomUtilisateur}>{initiales(nomUtilisateur)}</div></div>
+         </header>
+         {essai !== null && <div className="trial-banner"><span>Essai gratuit — {essai.joursRestants} jour{essai.joursRestants > 1 ? "s" : ""} restant{essai.joursRestants > 1 ? "s" : ""}.</span><Link href="/abonnement">Voir les offres <span aria-hidden="true">→</span></Link></div>}
+         <main className="page-content">{children}</main>
+diff --git a/src/hooks/useNotifications.ts b/src/hooks/useNotifications.ts
+index cd6ef95..1b59643 100644
+--- a/src/hooks/useNotifications.ts
++++ b/src/hooks/useNotifications.ts
+@@ -10,6 +10,27 @@ export type Notification = {
+     createdAt: string;
+ };
+ 
++const CLE_LUES = "enit-notifications-lues";
++const MAX_LUES = 200;
++
++function lireLues(): string[] {
++    try {
++        const brut = window.localStorage.getItem(CLE_LUES);
++        const liste: unknown = brut ? JSON.parse(brut) : [];
++        return Array.isArray(liste) ? liste.filter((x): x is string => typeof x === "string") : [];
++    } catch {
++        return [];
++    }
++}
++
++function ecrireLues(ids: string[]) {
++    try {
++        window.localStorage.setItem(CLE_LUES, JSON.stringify(ids.slice(-MAX_LUES)));
++    } catch {
++        // stockage indisponible (navigation privée…) : l'état « lu » ne sera pas conservé
++    }
++}
++
+ export function useNotifications() {
+     const [notifications, setNotifications] =
+     useState<Notification[]>([]);
+@@ -20,7 +41,9 @@ export function useNotifications() {
+             const res = await fetch("/api/notifications", { cache: "no-store"});
+             if (!res.ok) return;
+             const data = await res.json() as {notifications: Notification[]};
+-            setNotifications(data.notifications ?? []);
++            // Les notifications sont calculées à la volée : l'état « lu » est gardé sur cet appareil.
++            const lues = new Set(lireLues());
++            setNotifications((data.notifications ?? []).map((n) => ({ ...n, lu: n.lu || lues.has(n.id) })));
+ 
+         } catch {
+ 
+@@ -40,12 +63,14 @@ export function useNotifications() {
+         setNotifications((prev) =>
+             prev.map((n)=> (n.id === id ? { ...n, lu: true} :n))
+         );
+-        await fetch(`/api/notifications/${id}/lire`, { method: "PATCH"});
++        ecrireLues([...lireLues().filter((x) => x !== id), id]);
+     }, []);
+ 
+     const marquerTousLus = useCallback(async () => {
+-        setNotifications((prev) => prev.map((n) =>({ ...n, lu: true})));
+-        await fetch("/api/notifications/lire-tout", {method: "PATCH"});
++        setNotifications((prev) => {
++            ecrireLues([...lireLues(), ...prev.map((n) => n.id)]);
++            return prev.map((n) =>({ ...n, lu: true}));
++        });
+     }, []);
+ 
+     const nonLus = notifications.filter((n) => !n.lu).length;
+diff --git a/src/lib/notifications.test.ts b/src/lib/notifications.test.ts
+new file mode 100644
+index 0000000..ad44d42
+--- /dev/null
++++ b/src/lib/notifications.test.ts
+@@ -0,0 +1,30 @@
++import { describe, expect, it } from "vitest";
++import { stocksSousSeuil } from "./notifications";
++
++describe("stocksSousSeuil", () => {
++  it("retient les matériaux au seuil ou en dessous", () => {
++    const r = stocksSousSeuil([
++      { id: 1, stock_actuel: 5, seuil_alerte: 10 },
++      { id: 2, stock_actuel: 10, seuil_alerte: 10 },
++      { id: 3, stock_actuel: 11, seuil_alerte: 10 },
++    ]);
++    expect(r.map((m) => m.id)).toEqual([1, 2]);
++  });
++
++  it("ignore les matériaux sans seuil d'alerte", () => {
++    expect(stocksSousSeuil([{ stock_actuel: 0, seuil_alerte: 0 }, { stock_actuel: 0, seuil_alerte: null }])).toEqual([]);
++  });
++
++  it("accepte les nombres renvoyés en texte par la base (numeric)", () => {
++    expect(stocksSousSeuil([{ stock_actuel: "3.500", seuil_alerte: "4.000" }])).toHaveLength(1);
++  });
++
++  it("un stock vide avec un seuil est en alerte", () => {
++    expect(stocksSousSeuil([{ stock_actuel: null, seuil_alerte: 2 }])).toHaveLength(1);
++  });
++
++  it("gère l'absence de données", () => {
++    expect(stocksSousSeuil(null)).toEqual([]);
++    expect(stocksSousSeuil(undefined)).toEqual([]);
++  });
++});
+diff --git a/src/lib/notifications.ts b/src/lib/notifications.ts
+new file mode 100644
+index 0000000..26c2261
+--- /dev/null
++++ b/src/lib/notifications.ts
+@@ -0,0 +1,14 @@
++// Règles des notifications (fonctions pures, testables).
++
++type Materiau = {
++  stock_actuel: number | string | null;
++  seuil_alerte: number | string | null;
++};
++
++/** Matériaux dont le stock est au niveau du seuil d'alerte ou en dessous (seuil > 0 uniquement). */
++export function stocksSousSeuil<T extends Materiau>(materiaux: T[] | null | undefined): T[] {
++  return (materiaux ?? []).filter((m) => {
++    const seuil = Number(m.seuil_alerte);
++    return seuil > 0 && Number(m.stock_actuel) <= seuil;
++  });
++}
+-- 
+2.43.0
+

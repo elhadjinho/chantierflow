@@ -4,11 +4,11 @@ import { useState, useRef, useEffect } from "react";
 import { useNotifications, type Notification } from "../hooks/useNotifications";
  
 const ICONES: Record<string, string> = {
-  facture_en_retard: "??",
-  devis_expire: "??",
-  stock_bas: "??",
-  paiement_reçu: "??",
-  limite_plan: "??",
+  facture_en_retard: "⚠️",
+  devis_expire: "⏳",
+  stock_bas: "📦",
+  paiement_reçu: "💰",
+  limite_plan: "📈",
 };
  
 export default function NotificationBell() {
@@ -63,7 +63,7 @@ export default function NotificationBell() {
           <div className="max-h-96 overflow-y-auto">
             {notifications.length === 0 ? (
               <p className="p-6 text-center text-sm text-[#94A3B8]">
-                Aucune notification ??
+                Aucune notification
               </p>
             ) : (
               notifications.map((notif) => (

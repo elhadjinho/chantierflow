@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import NotificationBell from "./NotificationBell";
 import { Activity, BarChart3, CalendarDays, ClipboardList, CreditCard, FileText, HardHat, LayoutDashboard, Menu, Package, RotateCcw, Settings, Users, Wallet, X, UserRound, Wrench, Clock3 } from "lucide-react";
 
 type EspaceTravail = {
@@ -124,7 +125,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <div className="main-content">
         <header className="topbar">
           <div className="topbar-left"><button className="mobile-menu-toggle" onClick={() => setMenuOuvert(true)} aria-label="Ouvrir le menu"><Menu size={21} /></button><p className="breadcrumb"><span className="breadcrumb-brand">Enit</span><span aria-hidden="true">/</span><strong>{pageActuelle}</strong></p></div>
-          <div className="topbar-actions"><div className="demo-pill"><span aria-hidden="true" />{chargementEspace ? "Connexion…" : espace ? "Espace professionnel" : "Espace de gestion"}</div><div className="top-avatar" title={nomUtilisateur} aria-label={nomUtilisateur}>{initiales(nomUtilisateur)}</div></div>
+          <div className="topbar-actions"><NotificationBell /><div className="demo-pill"><span aria-hidden="true" />{chargementEspace ? "Connexion…" : espace ? "Espace professionnel" : "Espace de gestion"}</div><div className="top-avatar" title={nomUtilisateur} aria-label={nomUtilisateur}>{initiales(nomUtilisateur)}</div></div>
         </header>
         {essai !== null && <div className="trial-banner"><span>Essai gratuit — {essai.joursRestants} jour{essai.joursRestants > 1 ? "s" : ""} restant{essai.joursRestants > 1 ? "s" : ""}.</span><Link href="/abonnement">Voir les offres <span aria-hidden="true">→</span></Link></div>}
         <main className="page-content">{children}</main>

@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { getAuthContext, isResponse } from "../../../lib/api/context";
 
 import {PLANS, type NomPlan } from "../../../lib/stripe";
+import { stocksSousSeuil } from "../../../lib/notifications";
 
 export async function GET(){
     const ctx = await getAuthContext();
      if (isResponse(ctx)) return ctx.response;
 
-    const notifcations: Array<{
+    const notifications: Array<{
         id: string;
         type: string;
         titre: string;
@@ -32,7 +33,7 @@ export async function GET(){
     for(const f of facturesRetard ??[]) {
         const client = (Array.isArray(f.client) ? f.client[0] : f.client) as { nom?: string } | null | undefined;
         const clientNom = client?.nom ?? "Client inconnu";
-        notifcations.push({
+        notifications.push({
             id: `facture-retard-${f.id}`,
             type: "facture_en_retard",
             titre: "Facture en retard",
@@ -48,20 +49,19 @@ export async function GET(){
 
     const il_y_a_30j = new Date(maintenant);
     il_y_a_30j.setDate(il_y_a_30j.getDate() - 30);
-    const { data: devisExpires } = await ctx.supabase
+    const { count: nbDevisExpires } = await ctx.supabase
     .from("devis")
-    .select("id, numero")
+    .select("id", { count: "exact", head: true })
     .eq("organization_id", ctx.organizationId)
     .eq("statut", "Envoyé")
-    .lt("date", il_y_a_30j.toISOString().split("T")[0])
-    .limit(3);
+    .lt("date", il_y_a_30j.toISOString().split("T")[0]);
 
-    if((devisExpires ?? []).length > 0){
-        notifcations.push({
+    if((nbDevisExpires ?? 0) > 0){
+        notifications.push({
             id: `devis-expires-${aujd}`,
             type: "devis_expire",
             titre: "Devis sans réponse",
-            message: `${devisExpires!.length} devis envoyé(s) il y a plus de 30 jours sans réponse.`,
+            message: `${nbDevisExpires} devis envoyé(s) il y a plus de 30 jours sans réponse.`,
             lu: false,
             lien: "/devis",
             createdAt: maintenant.toISOString(),
@@ -88,7 +88,7 @@ export async function GET(){
             .eq("organization_id", ctx.organizationId);
         
         if (count !== null && count/ limite >= 0.8) {
-            notifcations.push({
+            notifications.push({
                 id: `limite-${table}`,
                 type: "limite_plan",
                 titre: "Limite plan approchée",
@@ -106,15 +106,14 @@ export async function GET(){
         .select("id, nom, stock_actuel, seuil_alerte")
         .eq("organization_id", ctx.organizationId)
         .gt("seuil_alerte", 0)
-        .limit(10);
-    
-    const alertesStock = (stocksBas ?? []).filter(
-        (m: { stock_actuel: number | string; seuil_alerte: number | string }) =>
-            Number(m.stock_actuel) <= Number(m.seuil_alerte)
-    );
+        .limit(1000);
+
+    // La comparaison stock/seuil se fait ici (PostgREST ne compare pas deux colonnes) :
+    // il faut donc examiner TOUS les matériaux suivis, pas seulement les premiers.
+    const alertesStock = stocksSousSeuil(stocksBas);
 
     if (alertesStock.length > 0){
-        notifcations.push({
+        notifications.push({
             id: `stock-bas-${aujd}`,
             type: "stock_bas",
             titre: "Stock faible",
@@ -126,7 +125,7 @@ export async function GET(){
         });
     }
 
-    return NextResponse.json({notifcations});
+    return NextResponse.json({notifications});
 
 
 

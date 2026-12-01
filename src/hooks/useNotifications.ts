@@ -10,6 +10,27 @@ export type Notification = {
     createdAt: string;
 };
 
+const CLE_LUES = "enit-notifications-lues";
+const MAX_LUES = 200;
+
+function lireLues(): string[] {
+    try {
+        const brut = window.localStorage.getItem(CLE_LUES);
+        const liste: unknown = brut ? JSON.parse(brut) : [];
+        return Array.isArray(liste) ? liste.filter((x): x is string => typeof x === "string") : [];
+    } catch {
+        return [];
+    }
+}
+
+function ecrireLues(ids: string[]) {
+    try {
+        window.localStorage.setItem(CLE_LUES, JSON.stringify(ids.slice(-MAX_LUES)));
+    } catch {
+        // stockage indisponible (navigation privée…) : l'état « lu » ne sera pas conservé
+    }
+}
+
 export function useNotifications() {
     const [notifications, setNotifications] =
     useState<Notification[]>([]);
@@ -20,7 +41,9 @@ export function useNotifications() {
             const res = await fetch("/api/notifications", { cache: "no-store"});
             if (!res.ok) return;
             const data = await res.json() as {notifications: Notification[]};
-            setNotifications(data.notifications ?? []);
+            // Les notifications sont calculées à la volée : l'état « lu » est gardé sur cet appareil.
+            const lues = new Set(lireLues());
+            setNotifications((data.notifications ?? []).map((n) => ({ ...n, lu: n.lu || lues.has(n.id) })));
 
         } catch {
 
@@ -40,12 +63,14 @@ export function useNotifications() {
         setNotifications((prev) =>
             prev.map((n)=> (n.id === id ? { ...n, lu: true} :n))
         );
-        await fetch(`/api/notifications/${id}/lire`, { method: "PATCH"});
+        ecrireLues([...lireLues().filter((x) => x !== id), id]);
     }, []);
 
     const marquerTousLus = useCallback(async () => {
-        setNotifications((prev) => prev.map((n) =>({ ...n, lu: true})));
-        await fetch("/api/notifications/lire-tout", {method: "PATCH"});
+        setNotifications((prev) => {
+            ecrireLues([...lireLues(), ...prev.map((n) => n.id)]);
+            return prev.map((n) =>({ ...n, lu: true}));
+        });
     }, []);
 
     const nonLus = notifications.filter((n) => !n.lu).length;
