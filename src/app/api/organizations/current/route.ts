@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { createClient } from "../../../../lib/supabase/server";
-import { getAuthContext, isResponse, jsonError } from "../../../../lib/api/context";
 export async function GET() {
   try {
     const supabase = await createClient();

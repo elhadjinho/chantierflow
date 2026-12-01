@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthContext, isResponse, jsonError } from "../../../lib/api/context";
 import { FACTURE_SELECT, toFacture } from "../../../lib/api/documents";
-import { verifierLimite } from "../../../lib/api/limites";
 export async function GET() {
   const ctx = await getAuthContext();
   if (isResponse(ctx)) return ctx.response;

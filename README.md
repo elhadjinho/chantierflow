@@ -162,7 +162,7 @@ npm test            # tests unitaires (Vitest)
   DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres bash supabase/tests/run.sh
   ```
   (le script vide la base visée : ne jamais l'utiliser sur un vrai projet Supabase).
-- **GitHub Actions** (`.github/workflows/ci.yml`) : à chaque push et pull request, contrôle des types, tests, ESLint (non bloquant pour l'instant), build, puis migrations et tests SQL.
+- **GitHub Actions** (`.github/workflows/ci.yml`) : à chaque push et pull request, contrôle des types, tests, ESLint, build, puis migrations et tests SQL.
 
 ## Déploiement
 

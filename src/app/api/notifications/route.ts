@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAuthContext, isResponse, jsonError } from "../../../lib/api/context";
+import { getAuthContext, isResponse } from "../../../lib/api/context";
 
 import {PLANS, type NomPlan } from "../../../lib/stripe";
 
@@ -30,7 +30,8 @@ export async function GET(){
         .limit(5);
     
     for(const f of facturesRetard ??[]) {
-        const clientNom = (f.client as any)?.nom ?? "Client inconnu";
+        const client = (Array.isArray(f.client) ? f.client[0] : f.client) as { nom?: string } | null | undefined;
+        const clientNom = client?.nom ?? "Client inconnu";
         notifcations.push({
             id: `facture-retard-${f.id}`,
             type: "facture_en_retard",
@@ -79,7 +80,7 @@ export async function GET(){
         { table: "chantiers", limite: PLANS[plan].limites.chantiers, label: "chantiers", lien: "/chantiers" },
     ];
 
-    for ( const {table, limite, label, lien} of limitesCounts){
+    for ( const {table, limite, label} of limitesCounts){
         if(limite === Infinity) continue;
         const { count } = await ctx.supabase
             .from(table)
@@ -108,7 +109,8 @@ export async function GET(){
         .limit(10);
     
     const alertesStock = (stocksBas ?? []).filter(
-        (m:any) => Number(m.stock_actuel) <= Number(m.seuil_alerte)
+        (m: { stock_actuel: number | string; seuil_alerte: number | string }) =>
+            Number(m.stock_actuel) <= Number(m.seuil_alerte)
     );
 
     if (alertesStock.length > 0){

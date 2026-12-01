@@ -25,15 +25,15 @@ export default function ConfidentialitePage() {
           <ul className="space-y-2">
             <Li>
               <strong>Données de compte :</strong> nom, adresse e-mail, mot de passe chiffré.
-              Collectées lors de l'inscription. Base légale : exécution du contrat.
+              Collectées lors de l&apos;inscription. Base légale : exécution du contrat.
             </Li>
             <Li>
-              <strong>Données d'entreprise :</strong> nom, SIRET, coordonnées, logo.
+              <strong>Données d&apos;entreprise :</strong> nom, SIRET, coordonnées, logo.
               Collectées lors de la configuration. Base légale : exécution du contrat.
             </Li>
             <Li>
               <strong>Données clients et chantiers :</strong> noms, adresses, devis,
-              factures saisis par l'utilisateur. Base légale : exécution du contrat.
+              factures saisis par l&apos;utilisateur. Base légale : exécution du contrat.
               Enit agit en tant que sous-traitant au sens du RGPD.
             </Li>
             <Li>
@@ -79,7 +79,7 @@ export default function ConfidentialitePage() {
 
         <Section titre="Durée de conservation">
           <ul className="space-y-2">
-            <Li>Données de compte : durée de l'abonnement + 3 ans après résiliation.</Li>
+            <Li>Données de compte : durée de l&apos;abonnement + 3 ans après résiliation.</Li>
             <Li>Données comptables (factures, devis) : 10 ans (obligation légale).</Li>
             <Li>Logs techniques : 12 mois.</Li>
           </ul>
@@ -106,8 +106,8 @@ export default function ConfidentialitePage() {
         <Section titre="Cookies">
           <p>
             Enit utilise uniquement des cookies strictement nécessaires
-            au fonctionnement du service (session d'authentification).
-            Aucun cookie publicitaire ou de tracking n'est utilisé.
+            au fonctionnement du service (session d&apos;authentification).
+            Aucun cookie publicitaire ou de tracking n&apos;est utilisé.
           </p>
         </Section>
 
@@ -132,7 +132,7 @@ function Section({ titre, children }: { titre: string; children: React.ReactNode
 function Li({ children }: { children: React.ReactNode }) {
   return (
     <li className="flex gap-2">
-      <span className="mt-0.5 shrink-0 text-[#0F172A]">?</span>
+      <span className="mt-0.5 shrink-0 text-[#0F172A]">•</span>
       <span>{children}</span>
     </li>
   );

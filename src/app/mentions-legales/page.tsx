@@ -12,7 +12,7 @@ export default function MentionsLegalesPage() {
         <Section titre="Éditeur du site">
           <p>
             Enit est édité par <strong>[Nom de votre société]</strong>,
-            [forme juridique] au capital de [montant] ?,
+            [forme juridique] au capital de [montant] €,
             immatriculée au RCS de [ville] sous le numéro [SIRET].
           </p>
           <p className="mt-2">
@@ -30,14 +30,14 @@ export default function MentionsLegalesPage() {
             Ce site est hébergé par <strong>Vercel Inc.</strong>,
             440 N Barranca Ave #4133, Covina, CA 91723, États-Unis.
             Les données sont stockées sur les serveurs de <strong>Supabase</strong>
-            (région Europe ? Frankfurt, Allemagne).
+            (région Europe — Frankfurt, Allemagne).
           </p>
         </Section>
 
         <Section titre="Propriété intellectuelle">
           <p>
-            L'ensemble des contenus présents sur Enit (textes, graphismes,
-            logiciels, code source) est protégé par le droit d'auteur.
+            L&apos;ensemble des contenus présents sur Enit (textes, graphismes,
+            logiciels, code source) est protégé par le droit d&apos;auteur.
             Toute reproduction, même partielle, est interdite sans autorisation
             préalable écrite.
           </p>
@@ -46,14 +46,14 @@ export default function MentionsLegalesPage() {
         <Section titre="Limitation de responsabilité">
           <p>
             Enit est un outil de gestion. Les documents générés
-            (devis, factures) sont fournis à titre indicatif. L'utilisateur
+            (devis, factures) sont fournis à titre indicatif. L&apos;utilisateur
             reste seul responsable de leur conformité à la réglementation
             applicable à son activité.
           </p>
           <p className="mt-2">
-            Enit ne saurait être tenu responsable d'une interruption
-            de service, d'une perte de données ou d'un dommage indirect résultant
-            de l'utilisation du service.
+            Enit ne saurait être tenu responsable d&apos;une interruption
+            de service, d&apos;une perte de données ou d&apos;un dommage indirect résultant
+            de l&apos;utilisation du service.
           </p>
         </Section>
 

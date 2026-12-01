@@ -1,7 +1,7 @@
 // Recherche globale : clients, devis, factures, chantiers
  
 import { NextResponse, type NextRequest } from "next/server";
-import { getAuthContext, isResponse, jsonError } from "../../../lib/api/context";
+import { getAuthContext, isResponse } from "../../../lib/api/context";
  
 type ResultatRecherche = {
   type: "client" | "devis" | "facture" | "chantier";
@@ -71,7 +71,6 @@ export async function GET(request: NextRequest) {
   }
  
   for (const d of devis ?? []) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     resultats.push({
       type: "devis",
       id: d.id,

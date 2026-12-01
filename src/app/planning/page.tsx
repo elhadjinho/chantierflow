@@ -211,7 +211,7 @@ export default function PlanningPage() {
             <button
               onClick={allerAujourdhui}
               className="rounded-xl border border-[#DCE3DA] bg-white px-4 py-2 text-sm font-medium text-[#334155] hover:bg-[#F1F5F9]"
-            >Aujourd'hui</button>
+            >Aujourd&apos;hui</button>
           </div>
  
           <div className="flex rounded-xl border border-[#DCE3DA] bg-white p-1 gap-1">
@@ -446,7 +446,7 @@ export default function PlanningPage() {
           ))}
           <div className="flex items-center gap-1.5">
             <div className="h-3 w-px bg-rose-400" />
-            <span className="text-xs text-[#687771]">Aujourd'hui (Gantt)</span>
+            <span className="text-xs text-[#687771]">Aujourd&apos;hui (Gantt)</span>
           </div>
         </div>
  

@@ -55,6 +55,8 @@ export default function ClientsPage() {
     params.delete("nouveau");
     const query = params.toString();
     window.history.replaceState({}, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
+    // Exécuté une seule fois au montage (lecture de ?nouveau=1) : ouvrirAjout n'est pas une dépendance voulue.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Charger l'entreprise et ses clients depuis Supabase.

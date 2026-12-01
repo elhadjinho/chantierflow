@@ -120,7 +120,7 @@ export function genererFEC(params: {
   annee: number;
   siren: string;
 }): string {
-  const { factures, paiements, depenses, annee, siren } = params;
+  const { factures, paiements, depenses, annee } = params;
   const lignes: LigneFEC[] = [];
   let seq = 1;
 
@@ -313,7 +313,6 @@ export function genererFEC(params: {
 
 export function nomFichierFEC(siren: string, annee: number): string {
   // Format réglementaire : SIRENFECyyyymmdd.txt
-  const aujourd_hui = new Date();
   const date = `${annee}1231`; // clôture au 31/12
   return `${siren}FEC${date}.txt`;
 }

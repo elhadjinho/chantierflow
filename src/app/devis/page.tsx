@@ -3,7 +3,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import DocumentPDF from "../../components/document-pdf";
 import Link from "next/link";
-import { envoyerEmail } from "../../lib/email";
 
 type Client = {
   id: string;
@@ -70,13 +69,6 @@ function dateLocaleISO() {
   )
     .toISOString()
     .slice(0, 10);
-}
-
-function totalHT(item: Devis) {
-  return item.lignes.reduce(
-    (s, l) => s + l.quantite * l.prixUnitaire,
-    0
-  );
 }
 
 function totalTTC(item: Devis) {

@@ -168,7 +168,6 @@ export default function ChantiersPage() {
       actif = false;
       if (minuteurAvancement.current) clearTimeout(minuteurAvancement.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const chantiersFiltres = useMemo(() => {
@@ -551,7 +550,7 @@ export default function ChantiersPage() {
         <>
           {clients.length === 0 && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-              <strong>Aucun client disponible.</strong> Crée d'abord un client dans la rubrique Clients pour pouvoir lui associer un chantier.
+              <strong>Aucun client disponible.</strong> Crée d&apos;abord un client dans la rubrique Clients pour pouvoir lui associer un chantier.
             </div>
           )}
 
@@ -835,7 +834,7 @@ export default function ChantiersPage() {
                   </select>
                   {clients.length === 0 && (
                     <span className="mt-1 block text-xs font-normal text-amber-700">
-                      Ajoute d'abord un client dans la rubrique Clients.
+                      Ajoute d&apos;abord un client dans la rubrique Clients.
                     </span>
                   )}
                 </label>
@@ -1175,7 +1174,7 @@ export default function ChantiersPage() {
                 </label>
 
                 <label className="block text-sm font-semibold">
-                  Mettre à jour l'avancement : {detail.avancement} %
+                  Mettre à jour l&apos;avancement : {detail.avancement} %
                   <input
                     type="range"
                     min="0"
@@ -1236,7 +1235,7 @@ export default function ChantiersPage() {
                   <div>
                     <p className="text-sm font-semibold text-[#0F172A]">Lien de suivi actif</p>
                     <p className="text-xs text-[#94A3B8]">
-                      Le client peut voir l'avancement en temps réel.
+                      Le client peut voir l&apos;avancement en temps réel.
                     </p>
                   </div>
                   <button

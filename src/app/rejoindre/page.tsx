@@ -54,7 +54,7 @@ function RejoindreEntrepriseContent() {
               <span className="text-3xl">⏳</span>
             </div>
             <h1 className="text-xl font-bold text-[#1E2D29]">
-              Validation de l'invitation…
+              Validation de l&apos;invitation…
             </h1>
             <p className="mt-2 text-sm text-[#687771]">
               Quelques secondes.
@@ -68,7 +68,7 @@ function RejoindreEntrepriseContent() {
               <span className="text-3xl">✅</span>
             </div>
             <h1 className="text-xl font-bold text-[#1E2D29]">
-              Bienvenue dans l'équipe !
+              Bienvenue dans l&apos;équipe !
             </h1>
             <p className="mt-2 text-sm text-[#687771]">
               Vous allez être redirigé vers votre tableau de bord…

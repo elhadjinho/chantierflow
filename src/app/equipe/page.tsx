@@ -11,13 +11,6 @@ type Membre = {
   isCurrentUser: boolean;
 };
 
-type Invitation = {
-  token: string;
-  email: string;
-  role: string;
-  expires_at: string;
-};
-
 const ROLES: Record<string, string> = {
   owner: "Propriétaire",
   admin: "Administrateur",
@@ -106,7 +99,7 @@ export default function EquipePage() {
 
     try {
       const { lien,warning } = await appelApi<{
-        success: Boolean;
+        success: boolean;
         lien: string;
         warning?: string;
       }>("/api/email/invitation",{
@@ -190,7 +183,7 @@ export default function EquipePage() {
         {lienInvitation && (
           <div className="rounded-2xl border border-[#94A3B8] bg-[#F1F5F9] p-5">
             <p className="mb-2 text-sm font-semibold text-[#0F172A]">
-              Lien d'invitation (valable 7 jours)
+              Lien d&apos;invitation (valable 7 jours)
             </p>
             <p className="mb-3 break-all rounded-xl bg-white px-4 py-3 font-mono text-xs text-[#1E293B]">
               {lienInvitation}
@@ -203,7 +196,7 @@ export default function EquipePage() {
             </button>
             <p className="mt-2 text-xs text-[#475569]">
               Envoie ce lien par e-mail ou SMS à la personne que tu invites.
-              Elle devra se connecter (ou créer un compte) avec l'adresse {" "}
+              Elle devra se connecter (ou créer un compte) avec l&apos;adresse {" "}
               <strong>{email || "indiquée"}</strong>.
             </p>
           </div>

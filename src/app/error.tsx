@@ -23,7 +23,7 @@ export default function Error({
         Une erreur est survenue
       </h1>
       <p className="mt-3 max-w-sm text-sm text-[#687771]">
-        Quelque chose s'est mal passé. Notre équipe a été notifiée.
+        Quelque chose s&apos;est mal passé. Notre équipe a été notifiée.
         {error.digest && (
           <span className="mt-1 block font-mono text-xs text-[#94A3B8]">
             Référence : {error.digest}

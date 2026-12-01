@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthContext, isResponse, jsonError, readJsonObject } from "../../../lib/api/context";
 import { messageRpc } from "../../../lib/api/documents";
-import { json } from "stream/consumers";
 import { verifierLimite } from "../../../lib/api/limites";
 export async function GET() {
   const ctx = await getAuthContext();

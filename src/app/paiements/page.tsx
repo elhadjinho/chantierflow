@@ -618,7 +618,7 @@ export default function PaiementsPage() {
           >
             Attention : {paiementsOrphelins.length} ancien(s) paiement(s) ne
             correspondent à aucune facture par leur identifiant. Ils restent
-            dans l'historique, mais ne sont pas comptabilisés dans les soldes.
+            dans l&apos;historique, mais ne sont pas comptabilisés dans les soldes.
           </div>
         )}
 

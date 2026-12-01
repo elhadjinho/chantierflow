@@ -260,7 +260,7 @@ export default function AvoirsPage() {
               {/* Montant */}
               <div>
                 <label className="mb-2 block text-sm font-semibold text-[#334155]">
-                  Montant de l'avoir (€) <span className="text-rose-500">*</span>
+                  Montant de l&apos;avoir (€) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="number"

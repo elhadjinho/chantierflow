@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
   try {
     await envoyerEmail({
       destinataire: emailDestinataire,
-      sujet: `Relance ? Facture ${facture.numero as string} ? ${nomEntreprise}`,
+      sujet: `Relance – Facture ${facture.numero as string} – ${nomEntreprise}`,
       html: htmlRelanceFacture({
         clientNom,
         nomEntreprise,

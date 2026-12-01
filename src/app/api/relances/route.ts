@@ -1,10 +1,10 @@
 // Relances automatiques des factures en retard ? à appeler depuis un cron ou manuellement
  
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { getAuthContext, isResponse, jsonError } from "../../../lib/api/context";
 import { envoyerEmail } from "../../../lib/email";
  
-export async function POST(request: NextRequest) {
+export async function POST() {
   const ctx = await getAuthContext();
   if (isResponse(ctx)) return ctx.response;
  
@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
     try {
       await envoyerEmail({
         destinataire: client.email,
-        sujet: `Rappel de paiement ? Facture ${facture.numero}`,
+        sujet: `Rappel de paiement – Facture ${facture.numero}`,
         html: `
           <p>Bonjour ${client.nom},</p>
           <p>Nous vous rappelons que la facture <strong>${facture.numero}</strong>

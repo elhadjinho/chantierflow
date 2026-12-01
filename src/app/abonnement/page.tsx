@@ -66,7 +66,7 @@ function BannieresPaiement() {
             <div>
               <p className="font-bold text-[#0F172A]">Paiement annulé</p>
               <p className="mt-1 text-sm text-[#475569]">
-                Votre abonnement n'a pas été modifié. Vous pouvez réessayer
+                Votre abonnement n&apos;a pas été modifié. Vous pouvez réessayer
                 à tout moment ci-dessous.
               </p>
             </div>

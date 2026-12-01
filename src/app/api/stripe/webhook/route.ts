@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { stripe } from "../../../../lib/stripe.server";
 import { createAdminClient } from "../../../../lib/supabase/admin";
-import { PLANS } from "../../../../lib/stripe";
 
 
 async function mettreAJourPlan(

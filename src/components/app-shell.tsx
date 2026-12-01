@@ -86,6 +86,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const nomEntreprise = espace?.organization.name ?? "";
   const nomUtilisateur = espace?.member.fullName || espace?.member.email || "Utilisateur";
   const roleUtilisateur = espace ? (ROLES[espace.member.role] ?? espace.member.role) : "";
+  const peutVoirDiagnostic = espace ? ["owner", "admin"].includes(espace.member.role) : false;
+  const navVisible = navigation.filter((item) => item.href !== "/diagnostic" || peutVoirDiagnostic);
   const pageActuelle = navigation.find((item) => pathname === item.href || pathname.startsWith(item.href + "/"))?.label ?? "Espace de gestion";
 
   return (
@@ -106,7 +108,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {["Activité", "Gestion", "Équipe", "Pilotage", "Compte"].map((groupe) => (
             <div className="nav-group" key={groupe}>
               <p className="nav-group-label">{groupe}</p>
-              {navigation.filter((item) => item.group === groupe).map((item) => {
+              {navVisible.filter((item) => item.group === groupe).map((item) => {
                 const Icon = item.icon;
                 const actif = pathname === item.href || pathname.startsWith(item.href + "/");
                 return <Link key={item.href} href={item.href} aria-current={actif ? "page" : undefined} className={"nav-link" + (actif ? " active" : "")}><span className="nav-icon"><Icon size={17} strokeWidth={1.8} /></span><span>{item.label}</span>{actif && <span className="nav-indicator" aria-hidden="true" />}</Link>;

@@ -4,115 +4,29 @@ import { useEffect, useState } from "react";
 
 type Check = {
   label: string;
-  statut: "ok" | "erreur" | "warning" | "chargement";
+  statut: "ok" | "erreur" | "warning";
   detail: string;
 };
 
-async function appelApi<T>(url: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(url, {
-    ...init,
-    cache: "no-store",
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-  });
-  const json = await r.json() as T & { error?: string };
-  if (!r.ok) throw new Error(json.error ?? "Erreur.");
-  return json;
-}
+type Etat = "chargement" | "pret" | "interdit" | "erreur";
 
 export default function DiagnosticPage() {
-  const [checks, setChecks] = useState<Check[]>([
-    { label: "Connexion Supabase",          statut: "chargement", detail: "" },
-    { label: "Organisation active",          statut: "chargement", detail: "" },
-    { label: "Paramètres entreprise",        statut: "chargement", detail: "" },
-    { label: "Stripe configuré",             statut: "chargement", detail: "" },
-    { label: "Resend configuré",             statut: "chargement", detail: "" },
-    { label: "URL de l'application",         statut: "chargement", detail: "" },
-    { label: "RLS Supabase",                 statut: "chargement", detail: "" },
-    { label: "Tables créées",                statut: "chargement", detail: "" },
-  ]);
+  const [checks, setChecks] = useState<Check[]>([]);
+  const [etat, setEtat] = useState<Etat>("chargement");
 
-  function maj(index: number, statut: Check["statut"], detail: string) {
-    setChecks((anciens) =>
-      anciens.map((c, i) => (i === index ? { ...c, statut, detail } : c))
-    );
-  }
-
+  // Tous les contrôles sont faits côté serveur (/api/diagnostic) : le navigateur
+  // ne peut pas lire les variables d'environnement ni le catalogue PostgreSQL.
   useEffect(() => {
-    // 0 — Connexion Supabase
-    appelApi<{ organization: { name: string }; member: { role: string } }>(
-      "/api/organizations/current"
-    )
-      .then((data) => {
-        maj(0, "ok", "Connecté");
-        maj(1, "ok", `${data.organization.name} (rôle : ${data.member.role})`);
+    let actif = true;
+    fetch("/api/diagnostic", { cache: "no-store" })
+      .then(async (r) => {
+        if (r.status === 403) return actif && setEtat("interdit");
+        if (!r.ok) return actif && setEtat("erreur");
+        const data = (await r.json()) as { checks: Check[] };
+        if (actif) { setChecks(data.checks); setEtat("pret"); }
       })
-      .catch(() => {
-        maj(0, "erreur", "Impossible de joindre Supabase");
-        maj(1, "erreur", "Organisation introuvable");
-      });
-
-    // 2 — Paramètres
-    appelApi<{ parametres: { nom: string; identifiantLegal: string; iban: string } }>(
-      "/api/parametres"
-    )
-      .then(({ parametres }) => {
-        const manquants: string[] = [];
-        if (!parametres.nom)              manquants.push("nom");
-        if (!parametres.identifiantLegal) manquants.push("SIRET");
-        if (!parametres.iban)             manquants.push("IBAN");
-
-        if (manquants.length === 0) {
-          maj(2, "ok", "Nom, SIRET et IBAN renseignés");
-        } else {
-          maj(2, "warning", `Champs manquants : ${manquants.join(", ")}`);
-        }
-      })
-      .catch(() => maj(2, "erreur", "Impossible de charger les paramètres"));
-
-    // 3 — Stripe
-    appelApi<{ plan: string }>("/api/abonnement")
-      .then(({ plan }) => maj(3, "ok", `Plan actuel : ${plan}`))
-      .catch(() => maj(3, "warning", "Route abonnement inaccessible — vérifiez STRIPE_SECRET_KEY"));
-
-    // 4 — Resend (test d'envoi non effectué, on vérifie juste la config)
-    fetch("/api/email/document", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "devis", documentId: "test" }),
-    })
-      .then((r) => r.json())
-      .then((data: { error?: string }) => {
-        // On s'attend à une erreur 404 (document test inexistant)
-        // mais pas à une erreur de config Resend
-        if (data.error?.includes("RESEND") || data.error?.includes("API key")) {
-          maj(4, "erreur", "RESEND_API_KEY manquante ou invalide");
-        } else {
-          maj(4, "ok", "Resend accessible");
-        }
-      })
-      .catch(() => maj(4, "warning", "Impossible de vérifier Resend"));
-
-    // 5 — URL de l'app
-    const appUrl = window.location.origin;
-    if (appUrl.includes("localhost")) {
-      maj(5, "warning", `URL locale : ${appUrl} — à changer en production`);
-    } else {
-      maj(5, "ok", appUrl);
-    }
-
-    // 6 — RLS (test lecture clients)
-    appelApi<{ clients: unknown[] }>("/api/clients")
-      .then(({ clients }) =>
-        maj(6, "ok", `RLS actif — ${clients.length} client(s) accessible(s)`)
-      )
-      .catch(() => maj(6, "erreur", "RLS bloquant ou tables manquantes"));
-
-    // 7 — Tables (test existence pointages)
-    appelApi<{ pointages: unknown[] }>("/api/pointages")
-      .then(() => maj(7, "ok", "Toutes les tables sont accessibles"))
-      .catch(() =>
-        maj(7, "warning", "Certaines migrations SQL sont peut-être manquantes")
-      );
+      .catch(() => actif && setEtat("erreur"));
+    return () => { actif = false; };
   }, []);
 
   const nbOk      = checks.filter((c) => c.statut === "ok").length;
@@ -124,7 +38,6 @@ export default function DiagnosticPage() {
       case "ok":          return <span className="text-green-600">✅</span>;
       case "erreur":      return <span className="text-rose-600">❌</span>;
       case "warning":     return <span className="text-orange-500">⚠️</span>;
-      case "chargement":  return <span className="animate-spin text-[#94A3B8]">⟳</span>;
     }
   };
 
@@ -156,6 +69,20 @@ export default function DiagnosticPage() {
             <p className="text-xs text-rose-500">Erreurs</p>
           </div>
         </div>
+
+        {etat === "chargement" && (
+          <p className="text-sm text-[#475569]">Vérification en cours…</p>
+        )}
+        {etat === "interdit" && (
+          <p className="rounded-2xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-700">
+            Cette page est réservée aux propriétaires et aux administrateurs.
+          </p>
+        )}
+        {etat === "erreur" && (
+          <p className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+            Impossible d&apos;exécuter le diagnostic. Vérifiez que vous êtes connecté.
+          </p>
+        )}
 
         {/* Liste des checks */}
         <div className="rounded-2xl border border-[#E6E8DF] bg-white overflow-hidden">
@@ -209,7 +136,7 @@ export default function DiagnosticPage() {
         {/* Variables d'environnement */}
         <div className="rounded-2xl border border-[#E6E8DF] bg-white p-6">
           <h2 className="mb-4 font-bold text-[#0F172A]">
-            Variables d'environnement requises
+            Variables d&apos;environnement requises
           </h2>
           <div className="space-y-2 font-mono text-xs">
             {[
@@ -218,7 +145,6 @@ export default function DiagnosticPage() {
               ["SUPABASE_SERVICE_ROLE_KEY",            "obligatoire"],
               ["STRIPE_SECRET_KEY",                    "obligatoire"],
               ["STRIPE_WEBHOOK_SECRET",                "obligatoire"],
-              ["NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",   "obligatoire"],
               ["STRIPE_PRICE_PRO_MONTHLY",             "obligatoire"],
               ["STRIPE_PRICE_PRO_YEARLY",              "obligatoire"],
               ["STRIPE_PRICE_BUSINESS_MONTHLY",        "obligatoire"],
@@ -247,7 +173,7 @@ export default function DiagnosticPage() {
           <ol className="mt-3 space-y-2 pl-4">
             <li>1. Poussez votre code sur GitHub.</li>
             <li>2. Importez le projet sur <strong>vercel.com</strong>.</li>
-            <li>3. Ajoutez toutes les variables d'environnement dans Settings → Environment Variables.</li>
+            <li>3. Ajoutez toutes les variables d&apos;environnement dans Settings → Environment Variables.</li>
             <li>4. Déployez. Vercel détecte Next.js automatiquement.</li>
             <li>5. Dans Stripe, ajoutez <code>https://votre-domaine.com/api/stripe/webhook</code> comme endpoint.</li>
             <li>6. Copiez le Webhook Signing Secret dans <code>STRIPE_WEBHOOK_SECRET</code>.</li>

@@ -276,9 +276,9 @@ function SignerDevisContent(){
 
               <div className="rounded-xl bg-[#F4F5F7] p-4 text-xs text-[#687771] leading-relaxed">
                 En cliquant sur « Accepter et signer », vous confirmez avoir lu et accepté
-                ce devis n° <strong>{devis.numero}</strong> d'un montant de{" "}
+                ce devis n° <strong>{devis.numero}</strong> d&apos;un montant de{" "}
                 <strong>{euro(totalTTC)} TTC</strong>. Cette signature électronique
-                a valeur d'accord contractuel (date, heure et adresse IP enregistrées).
+                a valeur d&apos;accord contractuel (date, heure et adresse IP enregistrées).
               </div>
 
               <button

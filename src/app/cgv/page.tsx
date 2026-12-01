@@ -11,44 +11,44 @@ export default function CGVPage() {
           </p>
         </div>
 
-        <Section titre="Article 1 ? Objet">
+        <Section titre="Article 1 — Objet">
           <p>
-            Les présentes CGV régissent l'accès et l'utilisation du service
+            Les présentes CGV régissent l&apos;accès et l&apos;utilisation du service
             Enit, logiciel de gestion en ligne (SaaS) destiné aux
             artisans et TPE du secteur du bâtiment et des services.
           </p>
         </Section>
 
-        <Section titre="Article 2 ? Acceptation">
+        <Section titre="Article 2 — Acceptation">
           <p>
             Toute inscription ou utilisation du service vaut acceptation pleine
-            et entière des présentes CGV. L'utilisateur déclare avoir la capacité
+            et entière des présentes CGV. L&apos;utilisateur déclare avoir la capacité
             légale de contracter.
           </p>
         </Section>
 
-        <Section titre="Article 3 ? Plans et tarifs">
+        <Section titre="Article 3 — Plans et tarifs">
           <div className="space-y-3">
             {[
               {
                 plan: "Gratuit",
-                prix: "0 ?",
+                prix: "0 €",
                 desc: "Accès limité (5 clients, 3 chantiers, 10 devis/factures). Sans engagement.",
               },
               {
                 plan: "Pro",
-                prix: "29 ? HT / mois ou 290 ? HT / an",
+                prix: "29 € HT / mois ou 290 € HT / an",
                 desc: "100 clients, 50 chantiers, 5 membres, envoi e-mail, rapports avancés.",
               },
               {
                 plan: "Business",
-                prix: "79 ? HT / mois ou 790 ? HT / an",
+                prix: "79 € HT / mois ou 790 € HT / an",
                 desc: "Illimité sur tous les modules, export FEC, support dédié.",
               },
             ].map(({ plan, prix, desc }) => (
               <div key={plan} className="rounded-xl bg-[#F4F5F7] p-4">
                 <p className="font-semibold text-[#0F172A]">
-                  {plan} ? {prix}
+                  {plan} — {prix}
                 </p>
                 <p className="mt-1 text-xs text-[#475569]">{desc}</p>
               </div>
@@ -59,53 +59,53 @@ export default function CGVPage() {
           </p>
         </Section>
 
-        <Section titre="Article 4 ? Facturation et paiement">
+        <Section titre="Article 4 — Facturation et paiement">
           <ul className="space-y-2">
             <Li>Les abonnements sont prélevés mensuellement ou annuellement par carte bancaire via Stripe.</Li>
-            <Li>Le paiement est dû à l'avance, à la date anniversaire de l'abonnement.</Li>
-            <Li>En cas d'échec de paiement, l'accès aux fonctionnalités payantes est suspendu après 7 jours.</Li>
-            <Li>Les factures d'abonnement sont disponibles dans l'espace Stripe.</Li>
+            <Li>Le paiement est dû à l&apos;avance, à la date anniversaire de l&apos;abonnement.</Li>
+            <Li>En cas d&apos;échec de paiement, l&apos;accès aux fonctionnalités payantes est suspendu après 7 jours.</Li>
+            <Li>Les factures d&apos;abonnement sont disponibles dans l&apos;espace Stripe.</Li>
           </ul>
         </Section>
 
-        <Section titre="Article 5 ? Essai gratuit">
+        <Section titre="Article 5 — Essai gratuit">
           <p>
-            Tout nouveau compte bénéficie d'un essai gratuit de 14 jours donnant
+            Tout nouveau compte bénéficie d&apos;un essai gratuit de 14 jours donnant
             accès aux fonctionnalités du plan Pro, sans carte bancaire requise.
-            À l'issue de l'essai, le compte bascule automatiquement sur le plan
-            gratuit si aucun abonnement n'a été souscrit.
+            À l&apos;issue de l&apos;essai, le compte bascule automatiquement sur le plan
+            gratuit si aucun abonnement n&apos;a été souscrit.
           </p>
         </Section>
 
-        <Section titre="Article 6 ? Résiliation">
+        <Section titre="Article 6 — Résiliation">
           <ul className="space-y-2">
-            <Li>L'utilisateur peut résilier son abonnement à tout moment depuis son espace Abonnement.</Li>
+            <Li>L&apos;utilisateur peut résilier son abonnement à tout moment depuis son espace Abonnement.</Li>
             <Li>La résiliation prend effet à la fin de la période payée en cours.</Li>
-            <Li>Aucun remboursement n'est effectué pour la période déjà facturée.</Li>
+            <Li>Aucun remboursement n&apos;est effectué pour la période déjà facturée.</Li>
             <Li>
               Les données sont conservées 90 jours après la résiliation, puis
-              supprimées définitivement. L'utilisateur peut les exporter avant
+              supprimées définitivement. L&apos;utilisateur peut les exporter avant
               cette échéance.
             </Li>
           </ul>
         </Section>
 
-        <Section titre="Article 7 ? Disponibilité du service">
+        <Section titre="Article 7 — Disponibilité du service">
           <p>
-            Enit s'engage à maintenir une disponibilité de 99,5 % par mois.
+            Enit s&apos;engage à maintenir une disponibilité de 99,5 % par mois.
             Des maintenances planifiées peuvent interrompre le service ; elles sont
-            annoncées 48h à l'avance par e-mail.
+            annoncées 48h à l&apos;avance par e-mail.
           </p>
           <p className="mt-2">
-            En cas d'indisponibilité prolongée non planifiée dépassant 24h consécutives,
-            l'utilisateur bénéficie d'un avoir d'un jour d'abonnement par tranche de
-            24h d'interruption.
+            En cas d&apos;indisponibilité prolongée non planifiée dépassant 24h consécutives,
+            l&apos;utilisateur bénéficie d&apos;un avoir d&apos;un jour d&apos;abonnement par tranche de
+            24h d&apos;interruption.
           </p>
         </Section>
 
-        <Section titre="Article 8 ? Données et confidentialité">
+        <Section titre="Article 8 — Données et confidentialité">
           <p>
-            L'utilisateur reste propriétaire de ses données. Enit agit
+            L&apos;utilisateur reste propriétaire de ses données. Enit agit
             en qualité de sous-traitant au sens du RGPD. Les données ne sont
             jamais revendues à des tiers.
             Voir notre{" "}
@@ -115,9 +115,9 @@ export default function CGVPage() {
           </p>
         </Section>
 
-        <Section titre="Article 9 ? Responsabilité">
+        <Section titre="Article 9 — Responsabilité">
           <p>
-            Enit est un outil de gestion. L'utilisateur est seul responsable
+            Enit est un outil de gestion. L&apos;utilisateur est seul responsable
             de la conformité de ses devis, factures et déclarations fiscales à la
             réglementation applicable. Enit ne fournit pas de conseil
             juridique, fiscal ou comptable.
@@ -128,14 +128,14 @@ export default function CGVPage() {
           </p>
         </Section>
 
-        <Section titre="Article 10 ? Droit applicable et litiges">
+        <Section titre="Article 10 — Droit applicable et litiges">
           <p>
             Les présentes CGV sont soumises au droit français.
             En cas de litige, une résolution amiable sera recherchée en priorité.
             À défaut, le Tribunal de Commerce de [ville] sera seul compétent.
           </p>
           <p className="mt-2">
-            Conformément à l'article L.616-1 du Code de la consommation,
+            Conformément à l&apos;article L.616-1 du Code de la consommation,
             les consommateurs peuvent recourir gratuitement à un médiateur :
             [nom du médiateur et lien].
           </p>
@@ -162,7 +162,7 @@ function Section({ titre, children }: { titre: string; children: React.ReactNode
 function Li({ children }: { children: React.ReactNode }) {
   return (
     <li className="flex gap-2">
-      <span className="mt-0.5 shrink-0 text-[#0F172A]">?</span>
+      <span className="mt-0.5 shrink-0 text-[#0F172A]">•</span>
       <span>{children}</span>
     </li>
   );

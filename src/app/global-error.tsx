@@ -27,7 +27,7 @@ export default function GlobalError({
             Erreur critique
           </h1>
           <p style={{ fontSize: 14, color: "#687771", margin: "0 0 24px", maxWidth: 360 }}>
-            Une erreur inattendue s'est produite. Veuillez rafraîchir la page.
+            Une erreur inattendue s&apos;est produite. Veuillez rafraîchir la page.
             {error.digest && (
               <span style={{ display: "block", fontFamily: "monospace", fontSize: 12, color: "#94A3B8", marginTop: 4 }}>
                 Ref : {error.digest}

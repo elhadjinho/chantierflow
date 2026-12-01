@@ -9,14 +9,6 @@ import {
   
 } from "recharts";
 import { useRouter } from "next/navigation";
-const CLES = {
-  factures: "enit-factures-v1",
-  paiements: "enit-paiements-v1",
-  depenses: "enit-depenses-v1",
-  chantiers: "enit-chantiers-v1",
-  devis: "enit-devis-v1",
-  clients: "enit-clients",
-};
 
 type Facture = {
   id: string;
@@ -314,7 +306,7 @@ function GraphiqueBarres({
       </div>
 
       <p className="mt-4 text-xs text-[#78847D]">
-      Montants par mois, selon les dates enregistrées dans l'application.
+      Montants par mois, selon les dates enregistrées dans l&apos;application.
       </p>
     </div>
   );
@@ -448,7 +440,7 @@ export default function DashboardPage() {
       window.removeEventListener("focus", rafraichir);
       window.removeEventListener("enit-data-updated", rafraichir);
     };
-  }, []);
+  }, [router]);
 
   const calculs = useMemo(() => {
     const factures = donnees.factures;
@@ -991,7 +983,7 @@ const encaissementsMensuel = useMemo(() => {
             {calculs.activite.length === 0 ? (
               <div className="rounded-xl bg-[#F7F5EF] p-5">
                 <p className="text-sm font-semibold text-[#0F172A]">
-                  Pas encore d'activité
+                  Pas encore d&apos;activité
                 </p>
                 <p className="mt-1 text-sm text-[#78847D]">
                   Les opérations apparaîtront ici dès leur enregistrement.
@@ -1104,7 +1096,7 @@ const encaissementsMensuel = useMemo(() => {
               <div className="rounded-xl bg-[#E8EEE5] p-4">
                 <p className="text-sm font-semibold text-[#0F172A]">
                 
-                  Aucun dépassement ou seuil d'alerte détecté
+                  Aucun dépassement ou seuil d&apos;alerte détecté
                 </p>
                 <p className="mt-1 text-xs leading-5 text-[#78847D]">
                   Les alertes sont calculées à partir du budget et des dépenses
@@ -1160,7 +1152,7 @@ const encaissementsMensuel = useMemo(() => {
         Évolution sur 12 mois
       </h3>
       <p className="mb-6 text-xs text-[#94A3B8]">
-        Chiffre d'affaires, dépenses et marge mensuelle
+        Chiffre d&apos;affaires, dépenses et marge mensuelle
       </p>
       <ResponsiveContainer width="100%" height={260}>
         <LineChart data={caMensuel} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>

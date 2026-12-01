@@ -79,7 +79,6 @@ export default function PointagePage() {
   const [debutSemaine, setDebutSemaine] = useState("");
   const [finSemaine, setFinSemaine]     = useState("");
   const [prefixeMois, setPrefixeMois]   = useState("");
-  const [maintenant, setMaintenant]     = useState<Date | null>(null);
  
   // Formulaire
   const [chantierId, setChantierId]     = useState("");
@@ -103,7 +102,6 @@ export default function PointagePage() {
     setDebutSemaine(getDebutSemaine());
     setFinSemaine(getFinSemaine());
     setPrefixeMois(getPrefixeMoisActuel());
-    setMaintenant(new Date());
     setDate(today);
     setHydrated(true);
   }, []);
@@ -261,7 +259,7 @@ export default function PointagePage() {
                 <p className="mt-2 text-2xl font-bold text-[#0F172A]">{heure(stats.totalHeures)}</p>
               </div>
               <div className="rounded-2xl border border-[#E6E8DF] bg-white p-5">
-                <p className="text-xs text-[#94A3B8]">Coût main-d'œuvre</p>
+                <p className="text-xs text-[#94A3B8]">Coût main-d&apos;œuvre</p>
                 <p className="mt-2 text-2xl font-bold text-[#0F172A]">{euro(stats.totalCout)}</p>
               </div>
               <div className="col-span-2 rounded-2xl border border-[#E6E8DF] bg-white p-5 sm:col-span-1">

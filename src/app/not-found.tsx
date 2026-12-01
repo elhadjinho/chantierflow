@@ -9,7 +9,7 @@ export default function NotFound() {
       </div>
       <h1 className="text-6xl font-black text-[#0F172A]">404</h1>
       <h2 className="mt-4 text-xl font-bold text-[#0F172A]">
-        Cette page n'existe pas
+        Cette page n&apos;existe pas
       </h2>
       <p className="mt-3 max-w-sm text-sm text-[#687771]">
         La page que vous cherchez a peut-être été déplacée ou supprimée.

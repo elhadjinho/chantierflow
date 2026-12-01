@@ -178,6 +178,28 @@ update public.organization_settings set nom = 'Piraté';   -- aucune politique p
 select tests.eq((select nom from public.organization_settings), 'Maçonnerie Awa', 'réglages inchangés par un collaborateur');
 select tests.raises(format('select public.enregistrer_paiement(%L, 1, current_date, %L)', :'fac', 'Virement'), 'accès refusé');
 
+-- ---- Contrôle du schéma (page /diagnostic) -----------------------------------------------
+select tests.login(:'B', 'bob@x.fr');
+select tests.raises('select public.diagnostic_schema()', 'réservé');
+select tests.anon();
+select tests.raises('select public.diagnostic_schema()', 'permission denied');
+select tests.login(:'A', 'owner@x.fr');
+select tests.eq(public.diagnostic_schema() -> 'tables_manquantes', '[]'::jsonb, 'diagnostic : aucune table manquante');
+select tests.eq(public.diagnostic_schema() -> 'tables_sans_rls', '[]'::jsonb, 'diagnostic : RLS actif sur toutes les tables');
+select tests.eq(public.diagnostic_schema() -> 'fonctions_manquantes', '[]'::jsonb, 'diagnostic : aucune fonction manquante');
+
+-- Garde-fou indépendant de la fonction : aucune table du schéma public sans RLS.
+reset role;
+select tests.eq((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                 where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity),
+                0::bigint, 'garde-fou : toutes les tables ont RLS');
+-- ...et le diagnostic détecte bien un RLS désactivé.
+alter table public.avoirs disable row level security;
+select tests.login(:'A', 'owner@x.fr');
+select tests.eq(public.diagnostic_schema() -> 'tables_sans_rls', '["avoirs"]'::jsonb, 'diagnostic : détecte un RLS désactivé');
+reset role;
+alter table public.avoirs enable row level security;
+
 -- ---- Suppression de compte -------------------------------------------------------------
 select tests.login(:'A', 'owner@x.fr');
 select tests.raises('select public.supprimer_mon_compte()', 'autres membres');

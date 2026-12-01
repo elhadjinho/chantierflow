@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAuthContext, isResponse, jsonError } from "../../../lib/api/context";
+import { getAuthContext, isResponse } from "../../../lib/api/context";
  
 export async function GET() {
   const ctx = await getAuthContext();

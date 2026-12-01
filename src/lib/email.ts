@@ -77,7 +77,7 @@ export function htmlInvitation(params: {
                     <a href="${params.lien}"
                       style="display:inline-block;padding:14px 28px;color:#fff;
                              text-decoration:none;font-size:15px;font-weight:600;">
-                      Rejoindre l'équipe ?
+                      Rejoindre l'équipe →
                     </a>
                   </td>
                 </tr>
@@ -171,7 +171,7 @@ export function htmlDevisFacture(params:{
                     <a href="${params.lienPDF}"
                       style="display:inline-block;padding:14px 28px;color:#fff;
                              text-decoration:none;font-size:15px;font-weight:600;">
-                      Voir le ${titre.toLowerCase()} ?
+                      Voir le ${titre.toLowerCase()} →
                     </a>
                   </td>
                 </tr>
@@ -209,9 +209,9 @@ export function htmlRelanceFacture(params: {
   conditionsPaiement?: string;
 }): string {
   const urgence = params.nbJoursRetard > 30
-    ? "?? URGENT ? "
+    ? "URGENT – "
     : params.nbJoursRetard > 15
-    ? "Rappel ? "
+    ? "Rappel – "
     : "";
 
   return `

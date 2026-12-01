@@ -514,7 +514,7 @@ export default function RapportsPage() {
         <header className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
             <p className="mb-1 text-sm font-semibold uppercase tracking-[0.15em] text-[#789087]">
-              Pilotage de l'activité
+              Pilotage de l&apos;activité
             </p>
 
             <h1 className="text-3xl font-bold tracking-tight text-[#0F172A]">

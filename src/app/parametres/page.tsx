@@ -485,7 +485,6 @@ export default function ParametresPage() {
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
               {navigation.map((item) => {
                 const actif = sectionActive === item.id;
-                const Icon = item.icone;
 
                 return (
                   <button
@@ -831,7 +830,7 @@ export default function ParametresPage() {
                     <p className="mt-2 text-xs leading-5 text-[#858A84]">
                       Les mentions requises dépendent notamment de votre pays,
                       de votre statut et du type de document. Vérifiez-les avant
-                      d'émettre des documents commerciaux.
+                      d&apos;émettre des documents commerciaux.
                     </p>
                   </div>
                 </div>

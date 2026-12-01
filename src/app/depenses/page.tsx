@@ -226,6 +226,8 @@ export default function DepensesPage() {
     params.delete("nouveau");
     const query = params.toString();
     window.history.replaceState({}, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
+    // Exécuté une seule fois au montage (lecture de ?nouveau=1) : ouvrirAjout n'est pas une dépendance voulue.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const montantHtFormulaire = Number(

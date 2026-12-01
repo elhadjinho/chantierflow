@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getAuthContext, isResponse, isUuid, jsonError, readJsonObject } from "../../../../lib/api/context";
+import { getAuthContext, isResponse, jsonError, readJsonObject } from "../../../../lib/api/context";
 import { messageRpc } from "../../../../lib/api/documents";
 import { envoyerEmail, htmlInvitation } from "../../../../lib/email";
 

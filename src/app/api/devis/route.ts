@@ -7,7 +7,6 @@ import {
   readJsonObject,
 } from "../../../lib/api/context";
 import { DEVIS_SELECT, parseLignes, toDevis } from "../../../lib/api/documents";
-import { json } from "stream/consumers";
 import { verifierLimite } from "../../../lib/api/limites";
 
 export async function GET() {

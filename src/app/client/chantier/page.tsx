@@ -2,6 +2,7 @@
 
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 
 type ChantierPublic = {
   nom: string;
@@ -47,17 +48,9 @@ type DonnéesPage = {
   options: { avancement: boolean; factures: boolean };
 };
 
-const STATUT_COULEUR: Record<string, { bg: string; text: string }> = {
-  "A planifier": { bg: "#F1F5F9", text: "#1E293B" },
-  "En cours":    { bg: "#D4EDDA", text: "#155724" },
-  "En pause":    { bg: "#FFF3CD", text: "#856404" },
-  "Terminer":    { bg: "#D1ECF1", text: "#0C5460" },
-  "Annuler":     { bg: "#F8D7DA", text: "#721C24" },
-};
-
 const STATUT_FACTURE: Record<string, { bg: string; text: string; label: string }> = {
   "À payer":   { bg: "#FFF3CD", text: "#856404", label: "À payer" },
-  "Payée":     { bg: "#D4EDDA", text: "#155724", label: "Payée ?" },
+  "Payée":     { bg: "#D4EDDA", text: "#155724", label: "Payée" },
   "En retard": { bg: "#F8D7DA", text: "#721C24", label: "En retard" },
 };
 
@@ -128,7 +121,6 @@ function TableauDeBordClientContent() {
 
   const { chantier, entreprise, factures, totalHeures, pointages, options } = données;
   const couleur = entreprise.couleur;
-  const statutStyle = STATUT_COULEUR[chantier.statut] ?? STATUT_COULEUR["A planifier"];
 
   const totalFactures = factures.reduce((s, f) => s + f.montant, 0);
   const totalPaye     = factures
@@ -364,12 +356,12 @@ function TableauDeBordClientContent() {
 
         <p className="text-center text-xs text-[#94A3B8]">
           Suivi généré par <strong>Enit</strong> ·{" "}
-          <a
+          <Link
             href="/"
             className="underline hover:no-underline"
           >
             enit.fr
-          </a>
+          </Link>
         </p>
       </main>
     </div>

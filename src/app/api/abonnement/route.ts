@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getAuthContext, isResponse, jsonError } from "../../../lib/api/context";
-import {stripe} from "../../../lib/stripe.server";
 import { PLANS } from "../../../lib/stripe";
 export async function GET() {
   const ctx = await getAuthContext();

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   getAuthContext,
+  type AuthContext,
   isResponse,
   isUuid,
   jsonError,
@@ -34,12 +35,11 @@ function toPointage(r: any, userNom: string) {
   };
 }
  
-async function getUserNom(ctx: Awaited<ReturnType<typeof getAuthContext>> & { supabase: unknown }, userId: string): Promise<string> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data } = await (ctx as any).supabase
+async function getUserNom(ctx: AuthContext, userId: string): Promise<string> {
+  const { data } = await ctx.supabase
     .from("organization_members")
     .select("full_name")
-    .eq("organization_id", (ctx as any).organizationId)
+    .eq("organization_id", ctx.organizationId)
     .eq("user_id", userId)
     .maybeSingle();
   return data?.full_name ?? userId;
@@ -106,8 +106,7 @@ export async function PATCH(
     return jsonError("Impossible de modifier ce pointage.", 500);
   }
  
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const userNom = await getUserNom(ctx as any, (data as any).user_id);
+  const userNom = await getUserNom(ctx, (data as { user_id: string }).user_id);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return NextResponse.json({ pointage: toPointage(data as any, userNom) });
 }

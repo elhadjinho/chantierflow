@@ -29,11 +29,8 @@ jobs:
       - name: Tests unitaires
         run: npm test
 
-      # Le code existant contient encore des erreurs ESLint (surtout des `any`) :
-      # on les affiche sans bloquer. Retirer `continue-on-error` une fois nettoyé.
       - name: ESLint
         run: npm run lint
-        continue-on-error: true
 
       - name: Build de production
         run: npm run build
