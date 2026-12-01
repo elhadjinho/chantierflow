@@ -1,0 +1,671 @@
+From 3178bd80e02b55273354a5ff6ff0ddc25e080ce8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 30 Nov 2026 14:11:33 +0000
+Subject: [PATCH] =?UTF-8?q?Corriger=20les=20=C3=A9carts=20code/base=20:=20?=
+ =?UTF-8?q?webhook=20Stripe,=20pages=20publiques,=20notifications,=20relan?=
+ =?UTF-8?q?ces,=20limites?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ src/app/api/chantiers/route.ts             |   2 +-
+ src/app/api/client/chantier/route.ts       | 107 +++++++--------------
+ src/app/api/devis/public/route.ts          |  74 ++++++--------
+ src/app/api/devis/route.ts                 |  27 +++---
+ src/app/api/devis/signer/route.ts          |   2 +-
+ src/app/api/equipe/route.ts                |   8 +-
+ src/app/api/notifications/route.ts         |   9 +-
+ src/app/api/relances/route.ts              |  10 +-
+ src/app/api/stripe/checkout/route.ts       |   4 +-
+ src/app/api/stripe/webhook/route.ts        |  14 ++-
+ src/app/equipe/page.tsx                    |   2 +-
+ src/lib/api/documents.ts                   |   3 +-
+ src/lib/plans.ts                           |   2 +-
+ src/lib/supabase/admin.ts                  |  20 ++++
+ supabase/README.md                         |  33 ++++---
+ supabase/migrations/20261130000003_rls.sql |  10 +-
+ 16 files changed, 149 insertions(+), 178 deletions(-)
+ create mode 100644 src/lib/supabase/admin.ts
+
+diff --git a/src/app/api/chantiers/route.ts b/src/app/api/chantiers/route.ts
+index 2a7ea7f..8dfde71 100644
+--- a/src/app/api/chantiers/route.ts
++++ b/src/app/api/chantiers/route.ts
+@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
+ 
+   const ctx = await getAuthContext();
+   if (isResponse(ctx)) return ctx.response;
+-  const limite = await verifierLimite(ctx.supabase, ctx.organizationId, "clients");
++  const limite = await verifierLimite(ctx.supabase, ctx.organizationId, "chantiers");
+   if (limite) return limite;
+ 
+   if (ctx.role === "accountant") {
+diff --git a/src/app/api/client/chantier/route.ts b/src/app/api/client/chantier/route.ts
+index 73ff0f1..8706809 100644
+--- a/src/app/api/client/chantier/route.ts
++++ b/src/app/api/client/chantier/route.ts
+@@ -1,6 +1,8 @@
+ import { NextResponse, type NextRequest } from "next/server";
+ import { createClient } from "../../../../lib/supabase/server";
+ 
++// Portail client public : l'accès se fait uniquement via la fonction SQL
++// get_chantier_public(), qui ne renvoie le chantier que si le partage est actif.
+ export async function GET(request: NextRequest) {
+   const { searchParams } = new URL(request.url);
+   const token = searchParams.get("token")?.trim() ?? "";
+@@ -11,80 +13,30 @@ export async function GET(request: NextRequest) {
+ 
+   const supabase = await createClient();
+ 
+-  const { data: chantier, error } = await supabase
+-    .from("chantiers")
+-    .select(`
+-      id, nom, adresse, date_debut, date_fin, budget,
+-      avancement, statut, description,
+-      partage_client, partage_avancement, partage_factures,
+-      organization_id,
+-      clients(nom, entreprise)
+-    `)
+-    .eq("token_client", token)
+-    .maybeSingle();
++  const { data: chantier, error } = await supabase.rpc("get_chantier_public", {
++    p_token: token,
++  });
+ 
++  // La fonction renvoie null si le jeton est inconnu OU si le partage est désactivé.
+   if (error || !chantier) {
+     return NextResponse.json(
+-      { error: "Lien invalide ou chantier introuvable." },
++      { error: "Lien invalide ou partage désactivé." },
+       { status: 404 },
+     );
+   }
+ 
+-  if (!chantier.partage_client) {
+-    return NextResponse.json(
+-      { error: "Ce lien de partage n'est plus actif." },
+-      { status: 403 },
+-    );
+-  }
+-
+-  // Paramètres de l'entreprise
+-  const { data: settings } = await supabase
+-    .from("organization_settings")
+-    .select("nom, telephone, email, couleur, adresse, ville")
+-    .eq("organization_id", chantier.organization_id as string)
+-    .maybeSingle();
+-
+-  const { data: org } = await supabase
+-    .from("organizations")
+-    .select("name")
+-    .eq("id", chantier.organization_id as string)
+-    .maybeSingle();
+-
+-  // Factures si activé
+-  let factures: unknown[] = [];
+-  if (chantier.partage_factures) {
+-    const { data: facturesData } = await supabase
+-      .from("factures")
+-      .select("numero, date, montant, statut")
+-      .eq("organization_id", chantier.organization_id as string)
+-      .eq("chantier_id", chantier.id as string)
+-      .order("date", { ascending: false });
++  const client = chantier.client ?? {};
++  const entreprise = chantier.entreprise ?? {};
++  const pointagesData: { date: string; heures: number | string; description: string | null; user_nom: string | null }[] =
++    Array.isArray(chantier.pointages) ? chantier.pointages : [];
++  const factures: { numero: string; date: string; montant: number | string; statut: string }[] =
++    Array.isArray(chantier.factures) ? chantier.factures : [];
+ 
+-    factures = (facturesData ?? []).map((f) => ({
+-      numero:  f.numero,
+-      date:    f.date,
+-      montant: Number(f.montant) || 0,
+-      statut:  f.statut,
+-    }));
+-  }
+-
+-  // Pointages (heures) agrégés par semaine ? toujours visibles
+-  const { data: pointagesData } = await supabase
+-    .from("pointages")
+-    .select("date, heures, description, user_nom")
+-    .eq("organization_id", chantier.organization_id as string)
+-    .eq("chantier_id", chantier.id as string)
+-    .order("date", { ascending: false })
+-    .limit(50);
+-
+-  const totalHeures = (pointagesData ?? []).reduce(
+-    (s, p) => s + (Number(p.heures) || 0), 0
++  const totalHeures = pointagesData.reduce(
++    (s, p) => s + (Number(p.heures) || 0),
++    0,
+   );
+ 
+-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+-  const clientRaw = chantier.clients as any;
+-  const client = Array.isArray(clientRaw) ? clientRaw[0] : clientRaw;
+-
+   return NextResponse.json({
+     chantier: {
+       nom:         chantier.nom,
+@@ -95,20 +47,27 @@ export async function GET(request: NextRequest) {
+       avancement:  chantier.partage_avancement ? chantier.avancement : null,
+       statut:      chantier.statut,
+       description: chantier.description ?? "",
+-      clientNom:   client?.entreprise || client?.nom || "",
++      clientNom:   client.entreprise || client.nom || "",
+     },
+     entreprise: {
+-      nom:       settings?.nom || (org?.name as string) || "",
+-      telephone: settings?.telephone ?? "",
+-      email:     settings?.email ?? "",
+-      couleur:   (settings?.couleur as string) || "#0F172A",
+-      adresse:   settings?.adresse ?? "",
+-      ville:     settings?.ville ?? "",
++      nom:       entreprise.nom ?? "",
++      telephone: entreprise.telephone ?? "",
++      email:     entreprise.email ?? "",
++      couleur:   entreprise.couleur || "#0F172A",
++      adresse:   entreprise.adresse ?? "",
++      ville:     entreprise.ville ?? "",
+     },
+-    factures:    chantier.partage_factures ? factures : [],
++    factures: chantier.partage_factures
++      ? factures.map((f) => ({
++          numero:  f.numero,
++          date:    f.date,
++          montant: Number(f.montant) || 0,
++          statut:  f.statut,
++        }))
++      : [],
+     totalHeures: chantier.partage_avancement ? totalHeures : null,
+     pointages:   chantier.partage_avancement
+-      ? (pointagesData ?? []).slice(0, 10).map((p) => ({
++      ? pointagesData.slice(0, 10).map((p) => ({
+           date:        p.date,
+           heures:      Number(p.heures) || 0,
+           description: p.description ?? "",
+@@ -120,4 +79,4 @@ export async function GET(request: NextRequest) {
+       factures:   chantier.partage_factures,
+     },
+   });
+-}
+\ No newline at end of file
++}
+diff --git a/src/app/api/devis/public/route.ts b/src/app/api/devis/public/route.ts
+index d34a1cf..6cd6c4e 100644
+--- a/src/app/api/devis/public/route.ts
++++ b/src/app/api/devis/public/route.ts
+@@ -1,6 +1,8 @@
+ import { NextResponse, type NextRequest } from "next/server";
+ import { createClient } from "../../../../lib/supabase/server";
+ 
++// Page publique de signature : l'accès se fait uniquement via la fonction SQL
++// get_devis_public(), qui ne renvoie que le devis correspondant au jeton.
+ export async function GET(request: NextRequest) {
+   const { searchParams } = new URL(request.url);
+   const token = searchParams.get("token")?.trim() ?? "";
+@@ -11,16 +13,9 @@ export async function GET(request: NextRequest) {
+ 
+   const supabase = await createClient();
+ 
+-  const { data, error } = await supabase
+-    .from("devis")
+-    .select(`
+-      id, numero, date, statut, lignes,
+-      signature_nom, signe_le, lien_expire_le,
+-      clients(nom, entreprise, email, telephone, adresse),
+-      organization_id
+-    `)
+-    .eq("signature_token", token)
+-    .maybeSingle();
++  const { data, error } = await supabase.rpc("get_devis_public", {
++    p_token: token,
++  });
+ 
+   if (error || !data) {
+     return NextResponse.json(
+@@ -29,23 +24,8 @@ export async function GET(request: NextRequest) {
+     );
+   }
+ 
+-  // Récupère les infos de l'entreprise (nom, logo, coordonnées)
+-  const { data: settings } = await supabase
+-    .from("organization_settings")
+-    .select("nom, adresse, ville, telephone, email, couleur, identifiant_legal, numero_tva")
+-    .eq("organization_id", data.organization_id as string)
+-    .maybeSingle();
+-
+-  const { data: org } = await supabase
+-    .from("organizations")
+-    .select("name")
+-    .eq("id", data.organization_id as string)
+-    .maybeSingle();
+-
+-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+-  const client = Array.isArray(data.clients)
+-    ? (data.clients as any[])[0]
+-    : data.clients;
++  const client = data.client ?? {};
++  const entreprise = data.entreprise ?? {};
+ 
+   const expire = data.lien_expire_le
+     ? new Date(data.lien_expire_le as string) < new Date()
+@@ -53,30 +33,30 @@ export async function GET(request: NextRequest) {
+ 
+   return NextResponse.json({
+     devis: {
+-      id:          data.id,
+-      numero:      data.numero,
+-      date:        data.date,
+-      statut:      data.statut,
+-      lignes:      Array.isArray(data.lignes) ? data.lignes : [],
++      id:           data.id,
++      numero:       data.numero,
++      date:         data.date,
++      statut:       data.statut,
++      lignes:       Array.isArray(data.lignes) ? data.lignes : [],
+       signatureNom: data.signature_nom ?? null,
+-      signeLe:     data.signe_le ?? null,
+-      lienExpire:  expire,
++      signeLe:      data.signe_le ?? null,
++      lienExpire:   expire,
+       client: {
+-        nom:       client?.entreprise || client?.nom || "",
+-        email:     client?.email ?? "",
+-        telephone: client?.telephone ?? "",
+-        adresse:   client?.adresse ?? "",
++        nom:       client.entreprise || client.nom || "",
++        email:     client.email ?? "",
++        telephone: client.telephone ?? "",
++        adresse:   client.adresse ?? "",
+       },
+     },
+     entreprise: {
+-      nom:            settings?.nom || (org?.name as string) || "",
+-      adresse:        settings?.adresse ?? "",
+-      ville:          settings?.ville ?? "",
+-      telephone:      settings?.telephone ?? "",
+-      email:          settings?.email ?? "",
+-      couleur:        (settings?.couleur as string) || "#0F172A",
+-      identifiantLegal: settings?.identifiant_legal ?? "",
+-      numeroTVA:      settings?.numero_tva ?? "",
++      nom:              entreprise.nom ?? "",
++      adresse:          entreprise.adresse ?? "",
++      ville:            entreprise.ville ?? "",
++      telephone:        entreprise.telephone ?? "",
++      email:            entreprise.email ?? "",
++      couleur:          entreprise.couleur || "#0F172A",
++      identifiantLegal: entreprise.identifiant_legal ?? "",
++      numeroTVA:        entreprise.numero_tva ?? "",
+     },
+   });
+-}
+\ No newline at end of file
++}
+diff --git a/src/app/api/devis/route.ts b/src/app/api/devis/route.ts
+index 20f2069..2039737 100644
+--- a/src/app/api/devis/route.ts
++++ b/src/app/api/devis/route.ts
+@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
+   const ctx = await getAuthContext();
+   if (isResponse(ctx)) return ctx.response;
+ 
+-  const limite = await verifierLimite(ctx.supabase, ctx.organizationId, "clients");
++  const limite = await verifierLimite(ctx.supabase, ctx.organizationId, "devis");
+   if (limite) return limite;
+ 
+   if (ctx.role === "accountant") {
+@@ -65,9 +65,22 @@ export async function POST(request: NextRequest) {
+     console.error("Erreur numérotation devis :", numError?.code);
+     return jsonError("Impossible de générer le numéro du devis.", 500);
+   }
++  // Le chantier doit être résolu AVANT l'insertion pour être enregistré avec le devis.
+   let chantierId: string | null = null;
+   let chantierNom = "";
+ 
++  if (body.chantierId && isUuid(body.chantierId)) {
++    const { data: chantier } = await ctx.supabase
++      .from("chantiers")
++      .select("id, nom")
++      .eq("id", body.chantierId)
++      .eq("organization_id", ctx.organizationId)
++      .maybeSingle();
++    if (!chantier) return jsonError("Ce chantier n'existe pas.", 400);
++    chantierId = chantier.id as string;
++    chantierNom = chantier.nom as string;
++  }
++
+   const { data, error } = await ctx.supabase
+     .from("devis")
+     .insert({
+@@ -92,18 +105,6 @@ export async function POST(request: NextRequest) {
+   }
+ 
+ 
+-  if (body.chantierId && isUuid(body.chantierId)){
+-    const { data: chantier} = await ctx.supabase
+-      .from("chantiers")
+-      .select("id, nom")
+-      .eq("id", body.chantierId)
+-      .eq("organization_id", ctx.organizationId)
+-      .maybeSingle();
+-    if(!chantier) return jsonError("Ce chantier n'existe pas.", 400);
+-    chantierId = chantier.id as string;
+-    chantierNom = chantier.nom as string;
+-  }
+-
+   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   return NextResponse.json({ devis: toDevis(data as any) }, { status: 201 });
+ }
+diff --git a/src/app/api/devis/signer/route.ts b/src/app/api/devis/signer/route.ts
+index b4cf3fd..eb078de 100644
+--- a/src/app/api/devis/signer/route.ts
++++ b/src/app/api/devis/signer/route.ts
+@@ -32,7 +32,7 @@ export async function POST (request: NextRequest){
+     const supabase = await createClient();
+ 
+     const { data,error} = await supabase.rpc("signer_devis", {
+-        p_toekn: token,
++        p_token: token,
+         p_nom: nom,
+         p_ip: ip,
+ 
+diff --git a/src/app/api/equipe/route.ts b/src/app/api/equipe/route.ts
+index 95c5ffb..c5c7986 100644
+--- a/src/app/api/equipe/route.ts
++++ b/src/app/api/equipe/route.ts
+@@ -46,13 +46,15 @@ export async function POST(request:NextRequest) {
+         return jsonError("Adresse e-mail invalide.", 400);
+     }
+ 
+-    const role = typeof body.role === "string" ? body.role : "collaborateur";
+-    if(!["admin", "manager", "accountant", "collaborateur"].includes(role)){
++    // L'interface envoie « collaborateur » ; la base utilise « collaborator ».
++    const roleBrut = typeof body.role === "string" ? body.role : "collaborator";
++    const role = roleBrut === "collaborateur" ? "collaborator" : roleBrut;
++    if(!["admin", "manager", "accountant", "collaborator"].includes(role)){
+         return jsonError("Rôle invalide.",400);
+     }
+     const ctx = await getAuthContext();
+     if(isResponse(ctx)) return ctx.response;
+-    const limite = await verifierLimite(ctx.supabase,ctx.organizationId, "clients");
++    const limite = await verifierLimite(ctx.supabase, ctx.organizationId, "organization_members");
+     if (limite) return limite;
+ 
+     if(!["owner","admin"].includes(ctx.role)){
+diff --git a/src/app/api/notifications/route.ts b/src/app/api/notifications/route.ts
+index 325f8ba..9d36f42 100644
+--- a/src/app/api/notifications/route.ts
++++ b/src/app/api/notifications/route.ts
+@@ -24,8 +24,8 @@ export async function GET(){
+     const { data: facturesRetard} = await ctx.supabase
+         .from("factures")
+         .select("id, numero, client:clients(nom), date_echeance")
+-        .eq("organizations_id",ctx.organizationId)
+-        .eq("statut", "A payer")
++        .eq("organization_id", ctx.organizationId)
++        .eq("statut", "À payer")
+         .lt("date_echeance", aujd)
+         .limit(5);
+     
+@@ -46,6 +46,7 @@ export async function GET(){
+     }
+ 
+     const il_y_a_30j = new Date(maintenant);
++    il_y_a_30j.setDate(il_y_a_30j.getDate() - 30);
+     const { data: devisExpires } = await ctx.supabase
+     .from("devis")
+     .select("id, numero")
+@@ -101,13 +102,13 @@ export async function GET(){
+ 
+     const { data:stocksBas} = await ctx.supabase
+         .from("materiaux")
+-        .select("id, nom, quantite, seuil_alerte")
++        .select("id, nom, stock_actuel, seuil_alerte")
+         .eq("organization_id", ctx.organizationId)
+         .gt("seuil_alerte", 0)
+         .limit(10);
+     
+     const alertesStock = (stocksBas ?? []).filter(
+-        (m:any) => m.quantite <= m.seuil_alerte
++        (m:any) => Number(m.stock_actuel) <= Number(m.seuil_alerte)
+     );
+ 
+     if (alertesStock.length > 0){
+diff --git a/src/app/api/relances/route.ts b/src/app/api/relances/route.ts
+index 84a52e4..61df6a1 100644
+--- a/src/app/api/relances/route.ts
++++ b/src/app/api/relances/route.ts
+@@ -31,10 +31,10 @@ export async function POST(request: NextRequest) {
+  
+   // Récupère les paramètres de l'organisation (nom, email expéditeur)
+   const { data: params } = await ctx.supabase
+-    .from("parametres")
+-    .select("nom_entreprise, email_contact")
++    .from("organization_settings")
++    .select("nom, email")
+     .eq("organization_id", ctx.organizationId)
+-    .single();
++    .maybeSingle();
+  
+   const relancees: string[] = [];
+   const ignorees: string[] = [];
+@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
+           d'un montant de <strong>${new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(Number(facture.montant))}</strong>
+           était due le ${new Date(facture.date_echeance as string).toLocaleDateString("fr-FR")}.</p>
+           <p>Merci de bien vouloir procéder au règlement dans les meilleurs délais.</p>
+-          <p>Cordialement,<br>${params?.nom_entreprise ?? "Votre prestataire"}</p>
++          <p>Cordialement,<br>${params?.nom || "Votre prestataire"}</p>
+         `,
+       });
+  
+@@ -91,5 +91,3 @@ export async function POST(request: NextRequest) {
+   });
+ }
+  
+-// ?? SQL à ajouter sur la table factures ??????????????????????????????????????
+-// ALTER TABLE factures ADD COLUMN IF NOT EXISTS relance_envoyee_le date;
+diff --git a/src/app/api/stripe/checkout/route.ts b/src/app/api/stripe/checkout/route.ts
+index 0dc2f8f..3c4aa74 100644
+--- a/src/app/api/stripe/checkout/route.ts
++++ b/src/app/api/stripe/checkout/route.ts
+@@ -1,6 +1,7 @@
+ import { NextResponse, type NextRequest } from "next/server";
+ import { getAuthContext, isResponse, jsonError, readJsonObject } from "../../../../lib/api/context";
+ import { stripe } from "../../../../lib/stripe.server";
++import { createAdminClient } from "../../../../lib/supabase/admin";
+ 
+ const PRICE_IDS: Record<string, Record<string, string>> = {
+   pro: {
+@@ -63,7 +64,8 @@ export async function POST(request: NextRequest) {
+       });
+       customerId = customer.id;
+ 
+-      await ctx.supabase
++      // L'abonnement est géré côté serveur uniquement (clé service_role).
++      await createAdminClient()
+         .from("organizations")
+         .update({ stripe_customer_id: customerId })
+         .eq("id", ctx.organizationId);
+diff --git a/src/app/api/stripe/webhook/route.ts b/src/app/api/stripe/webhook/route.ts
+index 4d776f3..dd04630 100644
+--- a/src/app/api/stripe/webhook/route.ts
++++ b/src/app/api/stripe/webhook/route.ts
+@@ -1,18 +1,18 @@
+ import { NextResponse, type NextRequest } from "next/server";
+ import { stripe } from "../../../../lib/stripe.server";
+-import { createClient } from "../../../../lib/supabase/server";
++import { createAdminClient } from "../../../../lib/supabase/admin";
+ import { PLANS } from "../../../../lib/stripe";
+ 
+ 
+ async function mettreAJourPlan(
+-  supabase: Awaited<ReturnType<typeof createClient>>,
++  supabase: ReturnType<typeof createAdminClient>,
+   organizationId: string,
+   plan: string,
+   statut: string,
+   subscriptionId: string,
+   expireLeTimestamp?: number | null,
+ ) {
+-  await supabase
++  const { error } = await supabase
+     .from("organizations")
+     .update({
+       plan,
+@@ -23,6 +23,11 @@ async function mettreAJourPlan(
+         : null,
+     })
+     .eq("id", organizationId);
++
++  // Une erreur ici fait répondre 500 : Stripe réessaiera l'envoi du webhook.
++  if (error) {
++    throw new Error(`Mise à jour du plan impossible : ${error.message}`);
++  }
+ }
+ 
+ export async function POST(request: NextRequest) {
+@@ -46,7 +51,8 @@ export async function POST(request: NextRequest) {
+     return NextResponse.json({ error: "Webhook invalide." }, { status: 400 });
+   }
+ 
+-  const supabase = await createClient();
++  // Le webhook n'a pas de session utilisateur : il faut la clé service_role.
++  const supabase = createAdminClient();
+ 
+   // On cast en Record pour éviter les problèmes de types selon la version Stripe
+   const obj = event.data.object as unknown as Record<string, unknown>;
+diff --git a/src/app/equipe/page.tsx b/src/app/equipe/page.tsx
+index f4b6d23..e7df2b3 100644
+--- a/src/app/equipe/page.tsx
++++ b/src/app/equipe/page.tsx
+@@ -65,7 +65,7 @@ export default function EquipePage() {
+ 
+   // Formulaire invitation
+   const [email, setEmail] = useState("");
+-  const [role, setRole] = useState("collaborateurr");
++  const [role, setRole] = useState("collaborateur");
+   const [envoi, setEnvoi] = useState(false);
+   const [lienInvitation, setLienInvitation] = useState("");
+ 
+diff --git a/src/lib/api/documents.ts b/src/lib/api/documents.ts
+index c557faf..6ddbe2a 100644
+--- a/src/lib/api/documents.ts
++++ b/src/lib/api/documents.ts
+@@ -1,7 +1,8 @@
+ import { isUuid } from "./context";
+ 
+ export const STATUTS_DEVIS = ["Brouillon", "Envoyé", "Accepté", "Refusé"] as const;
+-export type StatutDevis = (typeof STATUTS_DEVIS)[number];
++// « Facturé » est posé par la conversion en facture, pas modifiable à la main.
++export type StatutDevis = (typeof STATUTS_DEVIS)[number] | "Facturé";
+ 
+ export const STATUTS_FACTURE_MODIFIABLES = ["À payer", "En retard"] as const;
+ export const MODES_PAIEMENT = [
+diff --git a/src/lib/plans.ts b/src/lib/plans.ts
+index 5533b4f..f975235 100644
+--- a/src/lib/plans.ts
++++ b/src/lib/plans.ts
+@@ -31,7 +31,7 @@ export const PLANS = {
+             membres: 5,
+         },
+         fonctionnalites: [
+-            "100 clients",
++            "120 clients",
+             "50 chantiers actifs",
+             "Devis et factures illimités",
+             "5 membres d'équipe",
+diff --git a/src/lib/supabase/admin.ts b/src/lib/supabase/admin.ts
+new file mode 100644
+index 0000000..288bf4c
+--- /dev/null
++++ b/src/lib/supabase/admin.ts
+@@ -0,0 +1,20 @@
++// Client Supabase avec la clé service_role : CONTOURNE la sécurité (RLS).
++// À utiliser uniquement côté serveur, pour des tâches sans session utilisateur
++// (webhook Stripe) ou réservées au système (écriture de l'abonnement).
++import "server-only";
++import { createClient } from "@supabase/supabase-js";
++
++export function createAdminClient() {
++  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
++  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
++
++  if (!url || !key) {
++    throw new Error(
++      "NEXT_PUBLIC_SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY manquante. Vérifie .env.local.",
++    );
++  }
++
++  return createClient(url, key, {
++    auth: { persistSession: false, autoRefreshToken: false },
++  });
++}
+diff --git a/supabase/README.md b/supabase/README.md
+index 948e453..b4cda61 100644
+--- a/supabase/README.md
++++ b/supabase/README.md
+@@ -79,18 +79,21 @@ Utilise le résultat de `db pull` comme source de vérité, et pioche dans ces m
+ - **Authentication → URL Configuration** : ajouter `https://<ton-domaine>/auth/callback` (et `http://localhost:3000/auth/callback` en dev) aux *Redirect URLs*.
+ - **Authentication → Providers** : activer e-mail/mot de passe (et la confirmation par e-mail si souhaitée).
+ 
+-## À corriger dans le code (relevé pendant la reconstitution)
+-
+-Ce sont des écarts entre le code et la base, repérés à la lecture. Les plus importants d'abord.
+-
+-1. **Webhook Stripe** (`api/stripe/webhook/route.ts`) : il utilise le client Supabase *lié à la session*, or Stripe n'envoie pas de cookie. Avec RLS, les mises à jour du plan toucheront 0 ligne **sans erreur visible**. Il faut un client `service_role` (`createClient(url, SUPABASE_SERVICE_ROLE_KEY)`), comme dans `api/compte/supprimer`.
+-2. **Pages publiques** (`api/devis/public`, `api/client/chantier`) : elles lisent les tables avec le client de session. Un visiteur non connecté ne verra rien avec RLS. Remplace les requêtes par `supabase.rpc("get_devis_public", { p_token })` / `supabase.rpc("get_chantier_public", { p_token })` (migration 4), ou utilise `service_role` côté serveur.
+-3. **Signature de devis** (`api/devis/signer/route.ts`) : le paramètre est envoyé sous le nom `p_toekn` (faute de frappe). La fonction SQL attend `p_token`.
+-4. **Notifications** (`api/notifications/route.ts`) : colonne `organizations_id` (→ `organization_id`), statut `"A payer"` (→ `"À payer"`), et `materiaux.quantite` n'existe pas (→ `stock_actuel`).
+-5. **Relances** (`api/relances/route.ts`) : lit une table `parametres` (`nom_entreprise`, `email_contact`) qui n'existe pas ; utiliser `organization_settings` (`nom`, `email`).
+-6. **Limites de plan** : `verifierLimite(..., "clients")` est appelé dans `api/devis` (devrait être `"devis"`), `api/chantiers` (`"chantiers"`) et `api/equipe` (`"organization_members"`).
+-7. **Devis → chantier** (`api/devis/route.ts`) : le chantier est résolu *après* l'insertion du devis, donc `chantier_id` n'est jamais enregistré à la création.
+-8. **Rôle « collaborateur »** (`api/equipe/route.ts`) : l'API accepte `collaborateur` alors que la base et le reste du code utilisent `collaborator`. `inviter_membre` convertit, mais mieux vaut unifier.
+-9. **Checkout Stripe** écrit `stripe_customer_id` avec le client de l'utilisateur : à passer en `service_role`, puis retirer cette colonne du `grant update` dans la migration 3.
+-10. `STATUTS_DEVIS` (`lib/api/documents.ts`) ne contient pas `Facturé`, que `convertir` écrit pourtant.
+-11. `plans.ts` : le plan Pro affiche « 100 clients » mais la limite réelle est 120.
++## Corrections de code associées
++
++Ces écarts entre le code et la base ont été relevés pendant la reconstitution, puis corrigés dans le dépôt :
++
++- **Webhook Stripe** et **checkout** : ils utilisent maintenant un client `service_role` (`src/lib/supabase/admin.ts`). Avec RLS, le client lié à la session ne pouvait pas écrire l'abonnement. Une erreur d'écriture renvoie désormais 500 pour que Stripe réessaie.
++- **Pages publiques** (`api/devis/public`, `api/client/chantier`) : elles passent par `get_devis_public` / `get_chantier_public` (migration 4) au lieu de lire les tables.
++- **Signature de devis** : le paramètre `p_toekn` est devenu `p_token`.
++- **Notifications** : `organizations_id` → `organization_id`, `"A payer"` → `"À payer"`, `materiaux.quantite` → `stock_actuel`, et la limite de 30 jours des devis sans réponse est enfin calculée.
++- **Relances** : lisent `organization_settings` (la table `parametres` n'existe pas).
++- **Limites de plan** : `api/devis`, `api/chantiers` et `api/equipe` vérifient la bonne limite (elles comptaient les clients).
++- **Devis → chantier** : le chantier est résolu avant l'insertion, donc enregistré avec le devis.
++- **Rôle « collaborateur »** : l'API accepte les deux graphies et enregistre `collaborator` ; la valeur par défaut du formulaire d'invitation (`"collaborateurr"`) est corrigée.
++- `StatutDevis` inclut `Facturé` ; `plans.ts` affiche 120 clients pour le plan Pro.
++
++## Restant à surveiller
++
++- Numérotation : le compteur avance même si l'insertion échoue, d'où des trous possibles (voir plus haut).
++- Les routes `devis/signer` et `devis/public` utilisent le client de session : elles fonctionnent pour un visiteur anonyme grâce aux fonctions SQL `signer_devis`, `get_devis_public` et à `grant execute … to anon`.
+diff --git a/supabase/migrations/20261130000003_rls.sql b/supabase/migrations/20261130000003_rls.sql
+index 8164cc2..77caa32 100644
+--- a/supabase/migrations/20261130000003_rls.sql
++++ b/supabase/migrations/20261130000003_rls.sql
+@@ -146,13 +146,11 @@ create policy "journal : écriture" on public.activity_logs for insert to authen
+ -- Droits par colonne / par table
+ -- =============================================================================
+ 
+--- L'abonnement (plan, statut, Stripe…) ne doit JAMAIS être modifiable par un
+--- utilisateur : seul le webhook Stripe (clé service_role) l'écrit.
++-- L'abonnement (plan, statut, identifiants Stripe…) ne doit JAMAIS être modifiable
++-- par un utilisateur : seuls le webhook Stripe et la route de paiement l'écrivent,
++-- avec la clé service_role (src/lib/supabase/admin.ts), qui contourne RLS.
+ revoke insert, update, delete on public.organizations from authenticated;
+-grant update (name, sector, stripe_customer_id) on public.organizations to authenticated;
+--- ⚠ stripe_customer_id est écrit par /api/stripe/checkout avec le client utilisateur.
+---   Idéalement, passer cette écriture côté serveur avec la clé service_role puis
+---   retirer stripe_customer_id de la liste ci-dessus.
++grant update (name, sector) on public.organizations to authenticated;
+ 
+ -- Membres et invitations : création uniquement via les fonctions SQL.
+ revoke insert on public.organization_members from authenticated;
+-- 
+2.43.0
+

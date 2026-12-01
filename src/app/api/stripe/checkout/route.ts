@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthContext, isResponse, jsonError, readJsonObject } from "../../../../lib/api/context";
 import { stripe } from "../../../../lib/stripe.server";
+import { createAdminClient } from "../../../../lib/supabase/admin";
 
 const PRICE_IDS: Record<string, Record<string, string>> = {
   pro: {
@@ -63,7 +64,8 @@ export async function POST(request: NextRequest) {
       });
       customerId = customer.id;
 
-      await ctx.supabase
+      // L'abonnement est géré côté serveur uniquement (clé service_role).
+      await createAdminClient()
         .from("organizations")
         .update({ stripe_customer_id: customerId })
         .eq("id", ctx.organizationId);

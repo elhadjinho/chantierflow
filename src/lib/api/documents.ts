@@ -1,7 +1,8 @@
 import { isUuid } from "./context";
 
 export const STATUTS_DEVIS = ["Brouillon", "Envoyé", "Accepté", "Refusé"] as const;
-export type StatutDevis = (typeof STATUTS_DEVIS)[number];
+// « Facturé » est posé par la conversion en facture, pas modifiable à la main.
+export type StatutDevis = (typeof STATUTS_DEVIS)[number] | "Facturé";
 
 export const STATUTS_FACTURE_MODIFIABLES = ["À payer", "En retard"] as const;
 export const MODES_PAIEMENT = [

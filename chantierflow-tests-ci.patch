@@ -1,0 +1,4173 @@
+From 399887ae0ad6f9184143e6911a0f8c63bfdb1004 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 30 Nov 2026 21:53:54 +0000
+Subject: [PATCH] =?UTF-8?q?Ajouter=20tests=20unitaires,=20tests=20SQL=20et?=
+ =?UTF-8?q?=20CI=20;=20corriger=20FEC=20et=20cat=C3=A9gorie=20Main-d'oeuvr?=
+ =?UTF-8?q?e?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ .github/workflows/ci.yml         |   71 +
+ README.md                        |   22 +-
+ package-lock.json                | 2458 +++++++++++++++++++++++-------
+ package.json                     |    8 +-
+ src/app/depenses/page.tsx        |    9 +-
+ src/lib/api/context.test.ts      |   35 +
+ src/lib/api/depenses.test.ts     |   19 +
+ src/lib/api/depenses.ts          |   24 +-
+ src/lib/api/documents.test.ts    |   91 ++
+ src/lib/api/limites.test.ts      |   63 +
+ src/lib/fec.test.ts              |  197 +++
+ src/lib/fec.ts                   |   41 +-
+ src/lib/plans.ts                 |    2 +-
+ src/lib/rateLimit.test.ts        |   27 +
+ src/lib/stripe.test.ts           |   28 +
+ supabase/README.md               |    9 +-
+ supabase/tests/run.sh            |   16 +
+ supabase/tests/schema_test.sql   |  194 +++
+ supabase/tests/stub_supabase.sql |   24 +
+ vitest.config.ts                 |    8 +
+ 20 files changed, 2767 insertions(+), 579 deletions(-)
+ create mode 100644 .github/workflows/ci.yml
+ create mode 100644 src/lib/api/context.test.ts
+ create mode 100644 src/lib/api/depenses.test.ts
+ create mode 100644 src/lib/api/documents.test.ts
+ create mode 100644 src/lib/api/limites.test.ts
+ create mode 100644 src/lib/fec.test.ts
+ create mode 100644 src/lib/rateLimit.test.ts
+ create mode 100644 src/lib/stripe.test.ts
+ create mode 100755 supabase/tests/run.sh
+ create mode 100644 supabase/tests/schema_test.sql
+ create mode 100644 supabase/tests/stub_supabase.sql
+ create mode 100644 vitest.config.ts
+
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+new file mode 100644
+index 0000000..670a8e4
+--- /dev/null
++++ b/.github/workflows/ci.yml
+@@ -0,0 +1,71 @@
++name: CI
++
++on:
++  push:
++    branches: [main]
++  pull_request:
++
++concurrency:
++  group: ci-${{ github.ref }}
++  cancel-in-progress: true
++
++jobs:
++  application:
++    name: Application (types, tests, build)
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v4
++
++      - uses: actions/setup-node@v4
++        with:
++          node-version: 22
++          cache: npm
++
++      - run: npm ci
++
++      - name: Types TypeScript
++        run: npm run typecheck
++
++      - name: Tests unitaires
++        run: npm test
++
++      # Le code existant contient encore des erreurs ESLint (surtout des `any`) :
++      # on les affiche sans bloquer. Retirer `continue-on-error` une fois nettoyé.
++      - name: ESLint
++        run: npm run lint
++        continue-on-error: true
++
++      - name: Build de production
++        run: npm run build
++        env:
++          # Valeurs factices : le build n'appelle ni Supabase, ni Stripe, ni Resend.
++          NEXT_PUBLIC_APP_URL: http://localhost:3000
++          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
++          NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy
++          SUPABASE_SERVICE_ROLE_KEY: dummy
++          STRIPE_SECRET_KEY: sk_test_dummy
++          STRIPE_WEBHOOK_SECRET: whsec_dummy
++          RESEND_API_KEY: re_dummy
++
++  base-de-donnees:
++    name: Base de données (migrations + tests SQL)
++    runs-on: ubuntu-latest
++    services:
++      postgres:
++        image: postgres:16
++        env:
++          POSTGRES_PASSWORD: postgres
++        ports:
++          - 5432:5432
++        options: >-
++          --health-cmd "pg_isready -U postgres"
++          --health-interval 5s
++          --health-timeout 5s
++          --health-retries 10
++    steps:
++      - uses: actions/checkout@v4
++
++      - name: Migrations et tests SQL
++        run: bash supabase/tests/run.sh
++        env:
++          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+diff --git a/README.md b/README.md
+index 34608f4..2dbd62d 100644
+--- a/README.md
++++ b/README.md
+@@ -99,7 +99,7 @@ Ne commite jamais `.env.local` (il est ignoré par Git). La clé `SUPABASE_SERVI
+ 
+ | | Gratuit | Pro (29 €/mois) | Business (79 €/mois) |
+ |---|---|---|---|
+-| Clients | 5 | 120 | illimité |
++| Clients | 5 | 100 | illimité |
+ | Chantiers | 3 | 50 | illimité |
+ | Devis / factures | 10 / 10 | 500 / 500 | illimité |
+ | Membres | 1 | 5 | illimité |
+@@ -146,12 +146,24 @@ Toutes les routes API commencent par `getAuthContext()` (`src/lib/api/context.ts
+ ## Scripts
+ 
+ ```bash
+-npm run dev      # serveur de développement
+-npm run build    # build de production
+-npm run start    # lance le build
+-npm run lint     # ESLint
++npm run dev         # serveur de développement
++npm run build       # build de production
++npm run start       # lance le build
++npm run lint        # ESLint
++npm run typecheck   # contrôle TypeScript
++npm test            # tests unitaires (Vitest)
+ ```
+ 
++## Tests et intégration continue
++
++- **Tests unitaires** (`src/**/*.test.ts`, Vitest) : validation des lignes de devis, limites de plan, export FEC (équilibre débit/crédit au centime), catégories de dépenses, limitation de fréquence.
++- **Tests SQL** (`supabase/tests/`) : rejouent les migrations sur un PostgreSQL vierge puis vérifient numérotation, totaux, signature publique, paiements, stocks, invitations, isolation entre entreprises et protection de l'abonnement. En local, sur une base **jetable** :
++  ```bash
++  DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres bash supabase/tests/run.sh
++  ```
++  (le script vide la base visée : ne jamais l'utiliser sur un vrai projet Supabase).
++- **GitHub Actions** (`.github/workflows/ci.yml`) : à chaque push et pull request, contrôle des types, tests, ESLint (non bloquant pour l'instant), build, puis migrations et tests SQL.
++
+ ## Déploiement
+ 
+ Le plus simple est [Vercel](https://vercel.com) : importe le dépôt, renseigne les variables d'environnement, puis ajoute l'URL de production dans les Redirect URLs de Supabase et dans les webhooks Stripe. N'oublie pas de vérifier ton domaine d'envoi dans Resend.
+diff --git a/package-lock.json b/package-lock.json
+index b317cad..aad45b2 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -30,7 +30,8 @@
+         "eslint": "^9",
+         "eslint-config-next": "16.4.3",
+         "tailwindcss": "^4",
+-        "typescript": "^5"
++        "typescript": "^5",
++        "vitest": "^3.2.7"
+       }
+     },
+     "node_modules/@alloc/quick-lru": {
+@@ -328,6 +329,448 @@
+         "tslib": "^2.4.0"
+       }
+     },
++    "node_modules/@esbuild/aix-ppc64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/aix-ppc64/-/aix-ppc64-0.28.2.tgz",
++      "integrity": "sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==",
++      "cpu": [
++        "ppc64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "aix"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/android-arm": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/android-arm/-/android-arm-0.28.2.tgz",
++      "integrity": "sha512-kXXoiPVVGQcnIYGOeaovwOURpniDBpSq4A03qkQ+BMQqtGG6HYap3xne9C1O1yo4TR3qxlCX5IqqmX6fFo2Lqg==",
++      "cpu": [
++        "arm"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "android"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/android-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/android-arm64/-/android-arm64-0.28.2.tgz",
++      "integrity": "sha512-5YfKeeI8qWfBZIX+u2xZC3Zlb3Os/gLS2sbEKM+I4ZOcsWmHS2WLysCcQZDAFRslDUU5Oiq44gf6PYN1vGwG5A==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "android"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/android-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/android-x64/-/android-x64-0.28.2.tgz",
++      "integrity": "sha512-O387ite7SzUyCcy3JQX4P4bLtEA7bLLkx+esve5JHnyYfNTxcVpXZo9jhdB0lTKN44gztELTdU7nS8Nr16Fs1Q==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "android"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/darwin-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/darwin-arm64/-/darwin-arm64-0.28.2.tgz",
++      "integrity": "sha512-n4KqkOQrraxHJcgjM1RvwbigfQKIKJVpM7xp+KsxiyUSrRdIXnt73VhrPAx0fV44hgfmIVKjxMN9J1t5jySVkw==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/darwin-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/darwin-x64/-/darwin-x64-0.28.2.tgz",
++      "integrity": "sha512-uq6suIWYP37qzGddBKPw5QEQPi6HiLGsO7UmkpfyaYNQ3D+rN6w6WfwH+nuqcGXWvawGwxOEroO4YGnFh95azw==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/freebsd-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/freebsd-arm64/-/freebsd-arm64-0.28.2.tgz",
++      "integrity": "sha512-n+I0BTSRIoy+d6RPKnEVwql5UwBJolytvY4mAOIEJorKlqgPII8ix6slVVrfZ5Tnj7glIZvloylbB/EJPMWEXw==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "freebsd"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/freebsd-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/freebsd-x64/-/freebsd-x64-0.28.2.tgz",
++      "integrity": "sha512-78XJTJkvPs0kz2w61301PJjXl4g7q3JqiYMZ/M/yVI73EHBrCRTgkhu9oqG7vPqq+a/yadEW8aD+agKlk5xrmg==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "freebsd"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-arm": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-arm/-/linux-arm-0.28.2.tgz",
++      "integrity": "sha512-XlDnu2q5yoqems+xay6wSAcg9DDD7K9RLKZEBOMZm3ckNpJBvOX20tSfby8KfrrhINDyv9V2YVZKY/SpoGJI8w==",
++      "cpu": [
++        "arm"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-arm64/-/linux-arm64-0.28.2.tgz",
++      "integrity": "sha512-pW4AC0P3it8c7do9MVM4p51FzHzdM/TZrerurgRcHJ2WTa1VQ1CIq18xncfpBJw4ojkiZZrKW2yIBWBP92j6Ug==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-ia32": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-ia32/-/linux-ia32-0.28.2.tgz",
++      "integrity": "sha512-CYbnj78HsIeA+DhgUKgFCfvNsTHFhMMrinUrMZpDXJXKN8T3XViTZ/+wtHeVxEWY8ewSzTFN+nRmSwO2tZaLUQ==",
++      "cpu": [
++        "ia32"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-loong64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-loong64/-/linux-loong64-0.28.2.tgz",
++      "integrity": "sha512-buwkd8nsph4R+ajRvw0qM5Hja/TXQow3ptzWO2EbG/cqcIkHloRrdlBtQlshyYGTNFvfkfJ5tpPLVkY4DtsPfQ==",
++      "cpu": [
++        "loong64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-mips64el": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-mips64el/-/linux-mips64el-0.28.2.tgz",
++      "integrity": "sha512-ZVykbDyk7519VwiNb9Lcj9m8XM6v5V9uKPvrEMkkEedVewf+0itkhahp4HDpgERXhwLRpWFypsGbG/J8s0QjJA==",
++      "cpu": [
++        "mips64el"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-ppc64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-ppc64/-/linux-ppc64-0.28.2.tgz",
++      "integrity": "sha512-CAXl+Dtd9UUuJd8pKKdwh6MLm3MUMiqMPmhZ3tTSXPqfyQ3vDl6R5hZdZ/kYojK4ofXtdfSv1tFq8XzWx3heNQ==",
++      "cpu": [
++        "ppc64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-riscv64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-riscv64/-/linux-riscv64-0.28.2.tgz",
++      "integrity": "sha512-GeXCej4IQtU1B+QlDV8W/RRvbzI3O/Stss+/bCXv4lZls5WGRtu2a+3JkA3i4qIUlMXpcHebWpF8AkJhATowuA==",
++      "cpu": [
++        "riscv64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-s390x": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-s390x/-/linux-s390x-0.28.2.tgz",
++      "integrity": "sha512-3H1weTYZPxt/WOhByszQZybS9w5lKzUn1FDMsgEChbHWQwHYQQRfBxgCcZvPhjHfKyJjIievvMmEUawJrdY9Dg==",
++      "cpu": [
++        "s390x"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.28.2.tgz",
++      "integrity": "sha512-4xTZr1FUmSoQW4XIWmit3tzQrUTZM+N3P0XV8xROKYF50XfI7xeO90+1bZvNwxIufQ9hDQVRJH5YhgPVF8A/HQ==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/netbsd-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/netbsd-arm64/-/netbsd-arm64-0.28.2.tgz",
++      "integrity": "sha512-sSATRjPeDBg3pdgHoQfoYBob11Kk1FGa9lui5RIHZCoCkJa9QKlvl3/vKz2usCmYYjs7ymJR/2Nnsqe+Hjt5nw==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "netbsd"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/netbsd-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/netbsd-x64/-/netbsd-x64-0.28.2.tgz",
++      "integrity": "sha512-lqnzCV+mM0gIADaKihiCg6ifgfU2L3h5E33rNQBN1Y4MaVGnzryzmvvf7UHxprpQdE8hpqLolJ9Rl+SkIRDpyw==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "netbsd"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/openbsd-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/openbsd-arm64/-/openbsd-arm64-0.28.2.tgz",
++      "integrity": "sha512-AL2qJILH7lNjrDmCQDvdxMfAUIv8KMNZOvrwAQ8i8//ntL9FflhOyMJ8OZSMBb8/AWXe3/5v5S20y3zCoZWKoQ==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "openbsd"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/openbsd-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/openbsd-x64/-/openbsd-x64-0.28.2.tgz",
++      "integrity": "sha512-QtiuPytchRyC4rwUKhexJdQKvDuZ6hWloi3igqPQNUJCS1/v9EiO3UTOXR6A3FoMo4fnAKbWJdqaIwhOzh8qEw==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "openbsd"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/openharmony-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/openharmony-arm64/-/openharmony-arm64-0.28.2.tgz",
++      "integrity": "sha512-WkhYDmpTjLvGlScA1rwjRUmhl4k8oXR3cIbtqWmELgU/dFeHHlEllxDvdWcNJV9rbzCexB5vz8gtNewWLgCT7Q==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "openharmony"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/sunos-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/sunos-x64/-/sunos-x64-0.28.2.tgz",
++      "integrity": "sha512-GPMSkTOtMnv2U2F8gxe4Io6qmVs+YKyp832Etqqxr0hFngmXQ3rzwytelm3GIn7T4VviRUlf3sOgBOiTdvaf7g==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "sunos"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/win32-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/win32-arm64/-/win32-arm64-0.28.2.tgz",
++      "integrity": "sha512-PIhhEkE9uPBleRBrQEJpUn7MBnibZzbGzYWPmY3x+YoVg/95zbjB4CxPPOQ8l5tYYM4mMaCthF8/1DIfBQQyWQ==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/win32-ia32": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/win32-ia32/-/win32-ia32-0.28.2.tgz",
++      "integrity": "sha512-YmJbfTlvU7Sdn9BB+4PRES4oB6pxgS37MAONj+hBr/cpXS1aBPKXxNnDbu+QCWPj0o9dgyxeq79g6c5P8KeuYA==",
++      "cpu": [
++        "ia32"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/win32-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/win32-x64/-/win32-x64-0.28.2.tgz",
++      "integrity": "sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/@eslint-community/eslint-utils": {
+       "version": "4.10.1",
+       "resolved": "https://registry.npmjs.org/@eslint-community/eslint-utils/-/eslint-utils-4.10.1.tgz",
+@@ -650,9 +1093,6 @@
+       "cpu": [
+         "arm"
+       ],
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "LGPL-3.0-or-later",
+       "optional": true,
+       "os": [
+@@ -669,9 +1109,6 @@
+       "cpu": [
+         "arm64"
+       ],
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "LGPL-3.0-or-later",
+       "optional": true,
+       "os": [
+@@ -688,9 +1125,6 @@
+       "cpu": [
+         "ppc64"
+       ],
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "LGPL-3.0-or-later",
+       "optional": true,
+       "os": [
+@@ -707,8 +1141,69 @@
+       "cpu": [
+         "riscv64"
+       ],
+-      "libc": [
+-        "glibc"
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linux-s390x": {
++      "version": "1.3.4",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-s390x/-/sharp-libvips-linux-s390x-1.3.4.tgz",
++      "integrity": "sha512-ra/mB6MikESDUO7Yg+Mi95bFBb9GsObURuhnOv3OqknjGe9sZrG8tCe9q0xSIGrtLgvgw0gKnFWcK4blSgQOuQ==",
++      "cpu": [
++        "s390x"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linux-x64": {
++      "version": "1.3.4",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-x64/-/sharp-libvips-linux-x64-1.3.4.tgz",
++      "integrity": "sha512-GJ//SSXbnwSDes02umB3nDJLFcQzw8a18V8fyhqr6tV515tOEMdImjjxj1AoafMRz56F3PHgftnj1QEKSU1zkw==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linuxmusl-arm64": {
++      "version": "1.3.4",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linuxmusl-arm64/-/sharp-libvips-linuxmusl-arm64-1.3.4.tgz",
++      "integrity": "sha512-hvulFwtjUcagsis6BBxHwGFwWoNZjgYmULGVrZcyfNbjA8hKILbRxGg15/7w5HDyXHXUos/j6baAWqnCyQ2DWA==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linuxmusl-x64": {
++      "version": "1.3.4",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linuxmusl-x64/-/sharp-libvips-linuxmusl-x64-1.3.4.tgz",
++      "integrity": "sha512-6zXKeE/p39I1AmA3cJG35eyBGNqNddLnUXjhwBnsGjFPWqf5VKkDBEqaEkPDoTEtkxwi2vv8Tcr2mDyP4So7Fg==",
++      "cpu": [
++        "x64"
+       ],
+       "license": "LGPL-3.0-or-later",
+       "optional": true,
+@@ -719,712 +1214,964 @@
+         "url": "https://opencollective.com/libvips"
+       }
+     },
+-    "node_modules/@img/sharp-libvips-linux-s390x": {
+-      "version": "1.3.4",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-s390x/-/sharp-libvips-linux-s390x-1.3.4.tgz",
+-      "integrity": "sha512-ra/mB6MikESDUO7Yg+Mi95bFBb9GsObURuhnOv3OqknjGe9sZrG8tCe9q0xSIGrtLgvgw0gKnFWcK4blSgQOuQ==",
+-      "cpu": [
+-        "s390x"
+-      ],
+-      "libc": [
+-        "glibc"
+-      ],
+-      "license": "LGPL-3.0-or-later",
++    "node_modules/@img/sharp-linux-arm": {
++      "version": "0.35.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-arm/-/sharp-linux-arm-0.35.5.tgz",
++      "integrity": "sha512-LEaXK2WdXVK5ykcw0buWyPMsmLLL2vpHLD6yrNSW+JGEL3BZPA4tpKN6iaMc4AxTTAoaX/sU1rOL51lcIz48ZQ==",
++      "cpu": [
++        "arm"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-arm": "1.3.4"
++      }
++    },
++    "node_modules/@img/sharp-linux-arm64": {
++      "version": "0.35.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-arm64/-/sharp-linux-arm64-0.35.5.tgz",
++      "integrity": "sha512-LYVx5JTsOM2CBzmxreh+nl64/3H6Xb09iSLknqH47z2T2DFFxDeFLP5y4dJwe6H7uGQlHPyEEtIqyo3DYsRwdQ==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-arm64": "1.3.4"
++      }
++    },
++    "node_modules/@img/sharp-linux-ppc64": {
++      "version": "0.35.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-ppc64/-/sharp-linux-ppc64-0.35.5.tgz",
++      "integrity": "sha512-QVxAAq8evVRI9ia2vqgwrmWucn5Dfv+JdWzj75pD8omHLPSP7f8p20O8jxzjCcuCEQEOtYOZUmX1hkiZ0kdevA==",
++      "cpu": [
++        "ppc64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-ppc64": "1.3.4"
++      }
++    },
++    "node_modules/@img/sharp-linux-riscv64": {
++      "version": "0.35.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-riscv64/-/sharp-linux-riscv64-0.35.5.tgz",
++      "integrity": "sha512-LtdreXguaavKODPIfzJ4kffx7UNt1omwtK0rch4EBbbSTXPnxWmYSayXdLJw0fJzQ97kHt1gL/yh4tvU+nCyRQ==",
++      "cpu": [
++        "riscv64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-riscv64": "1.3.4"
++      }
++    },
++    "node_modules/@img/sharp-linux-s390x": {
++      "version": "0.35.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-s390x/-/sharp-linux-s390x-0.35.5.tgz",
++      "integrity": "sha512-UZasTOFiYzotTsGOCu42BfUzP6Tu6Do/947iRm1RsLKvlllxwGcn4RN27LibGWceix4Y+Pmw3jsnTcCQIgWjqA==",
++      "cpu": [
++        "s390x"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-s390x": "1.3.4"
++      }
++    },
++    "node_modules/@img/sharp-linux-x64": {
++      "version": "0.35.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-x64/-/sharp-linux-x64-0.35.5.tgz",
++      "integrity": "sha512-SxFtLTeJInhAA9Q836kux2vZNeOBQEx658qvbboZScr0wIARym3IcGmW7KpVD5sbVg0Ojy+udFQdayYIZyoNog==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-x64": "1.3.4"
++      }
++    },
++    "node_modules/@img/sharp-linuxmusl-arm64": {
++      "version": "0.35.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linuxmusl-arm64/-/sharp-linuxmusl-arm64-0.35.5.tgz",
++      "integrity": "sha512-9HbMclmI1zlNkFRs3z9/eBtDjfD0sGlrX1z6b1qwmiFY5ElDLh4BC0LPBdVp7z1DXFiKlIcznf+ZlsuZzLxQqg==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linuxmusl-arm64": "1.3.4"
++      }
++    },
++    "node_modules/@img/sharp-linuxmusl-x64": {
++      "version": "0.35.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linuxmusl-x64/-/sharp-linuxmusl-x64-0.35.5.tgz",
++      "integrity": "sha512-4KOphqB035HrVdqLZfCgMzzERrQkkzOwRhl4OAkRO1YCldbaFjySXMaK534Mo0V+LndnlJk+sbUyLeU0ULyD1A==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linuxmusl-x64": "1.3.4"
++      }
++    },
++    "node_modules/@img/sharp-wasm32": {
++      "version": "0.35.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-wasm32/-/sharp-wasm32-0.35.5.tgz",
++      "integrity": "sha512-Ptsga1su4tQx+LLF1ECS9U6nz5kmrXKo6XVbtR48Ke3ZRxxgaWBu7IDtEe1quo8hiupwm6WFqxVlXaSf7IINGQ==",
++      "license": "Apache-2.0 AND LGPL-3.0-or-later AND MIT",
+       "optional": true,
+-      "os": [
+-        "linux"
+-      ],
++      "dependencies": {
++        "@emnapi/runtime": "^1.11.3"
++      },
++      "engines": {
++        "node": ">=20.9.0"
++      },
+       "funding": {
+         "url": "https://opencollective.com/libvips"
+       }
+     },
+-    "node_modules/@img/sharp-libvips-linux-x64": {
+-      "version": "1.3.4",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-x64/-/sharp-libvips-linux-x64-1.3.4.tgz",
+-      "integrity": "sha512-GJ//SSXbnwSDes02umB3nDJLFcQzw8a18V8fyhqr6tV515tOEMdImjjxj1AoafMRz56F3PHgftnj1QEKSU1zkw==",
++    "node_modules/@img/sharp-webcontainers-wasm32": {
++      "version": "0.35.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-webcontainers-wasm32/-/sharp-webcontainers-wasm32-0.35.5.tgz",
++      "integrity": "sha512-hfhF/FmoQyTUkA0bIKFOtw536BQSeBMe6BF6QyWlrPxT754+TFLaZ7sKKTfvvM0yJgKgaYTwnFCIZ/GuDw5SUA==",
+       "cpu": [
+-        "x64"
+-      ],
+-      "libc": [
+-        "glibc"
++        "wasm32"
+       ],
+-      "license": "LGPL-3.0-or-later",
++      "license": "Apache-2.0",
+       "optional": true,
+-      "os": [
+-        "linux"
+-      ],
++      "dependencies": {
++        "@img/sharp-wasm32": "0.35.5"
++      },
++      "engines": {
++        "node": ">=20.9.0"
++      },
+       "funding": {
+         "url": "https://opencollective.com/libvips"
+       }
+     },
+-    "node_modules/@img/sharp-libvips-linuxmusl-arm64": {
+-      "version": "1.3.4",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linuxmusl-arm64/-/sharp-libvips-linuxmusl-arm64-1.3.4.tgz",
+-      "integrity": "sha512-hvulFwtjUcagsis6BBxHwGFwWoNZjgYmULGVrZcyfNbjA8hKILbRxGg15/7w5HDyXHXUos/j6baAWqnCyQ2DWA==",
++    "node_modules/@img/sharp-win32-arm64": {
++      "version": "0.35.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-win32-arm64/-/sharp-win32-arm64-0.35.5.tgz",
++      "integrity": "sha512-X4t7g+7ZA5DKblCBEXGjUqqemj4vczING/5viFwAL8h4N3qYeyjwdCvRLHi4EdOUI+2Z7UFlp1VM+p/AuEtm6Q==",
+       "cpu": [
+         "arm64"
+       ],
+-      "libc": [
+-        "musl"
+-      ],
+-      "license": "LGPL-3.0-or-later",
++      "license": "Apache-2.0 AND LGPL-3.0-or-later",
+       "optional": true,
+       "os": [
+-        "linux"
++        "win32"
+       ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
+       "funding": {
+         "url": "https://opencollective.com/libvips"
+       }
+     },
+-    "node_modules/@img/sharp-libvips-linuxmusl-x64": {
+-      "version": "1.3.4",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linuxmusl-x64/-/sharp-libvips-linuxmusl-x64-1.3.4.tgz",
+-      "integrity": "sha512-6zXKeE/p39I1AmA3cJG35eyBGNqNddLnUXjhwBnsGjFPWqf5VKkDBEqaEkPDoTEtkxwi2vv8Tcr2mDyP4So7Fg==",
++    "node_modules/@img/sharp-win32-ia32": {
++      "version": "0.35.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-win32-ia32/-/sharp-win32-ia32-0.35.5.tgz",
++      "integrity": "sha512-5Zm82LoBc43nhwNybZlG7Y1KO//Zhsn306fQl29ZOuStHLGTo3BWL83q3cznX0poxSAMuYL1On/BHBxkBeKr6A==",
+       "cpu": [
+-        "x64"
+-      ],
+-      "libc": [
+-        "musl"
++        "ia32"
+       ],
+-      "license": "LGPL-3.0-or-later",
++      "license": "Apache-2.0 AND LGPL-3.0-or-later",
+       "optional": true,
+       "os": [
+-        "linux"
++        "win32"
+       ],
++      "engines": {
++        "node": "^20.9.0"
++      },
+       "funding": {
+         "url": "https://opencollective.com/libvips"
+       }
+     },
+-    "node_modules/@img/sharp-linux-arm": {
++    "node_modules/@img/sharp-win32-x64": {
+       "version": "0.35.5",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-linux-arm/-/sharp-linux-arm-0.35.5.tgz",
+-      "integrity": "sha512-LEaXK2WdXVK5ykcw0buWyPMsmLLL2vpHLD6yrNSW+JGEL3BZPA4tpKN6iaMc4AxTTAoaX/sU1rOL51lcIz48ZQ==",
++      "resolved": "https://registry.npmjs.org/@img/sharp-win32-x64/-/sharp-win32-x64-0.35.5.tgz",
++      "integrity": "sha512-x76eH0vEiHlcMQu8Y8IenntaACtddpT6W0wmXtWrnKcnKI7ME5DdgqhAD6SEWOEl1v2zDvkZDhFA9KnURwpfqg==",
+       "cpu": [
+-        "arm"
+-      ],
+-      "libc": [
+-        "glibc"
++        "x64"
+       ],
+-      "license": "Apache-2.0",
++      "license": "Apache-2.0 AND LGPL-3.0-or-later",
+       "optional": true,
+       "os": [
+-        "linux"
++        "win32"
+       ],
+       "engines": {
+         "node": ">=20.9.0"
+       },
+       "funding": {
+         "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@jridgewell/gen-mapping": {
++      "version": "0.3.13",
++      "resolved": "https://registry.npmjs.org/@jridgewell/gen-mapping/-/gen-mapping-0.3.13.tgz",
++      "integrity": "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@jridgewell/sourcemap-codec": "^1.5.0",
++        "@jridgewell/trace-mapping": "^0.3.24"
++      }
++    },
++    "node_modules/@jridgewell/remapping": {
++      "version": "2.3.5",
++      "resolved": "https://registry.npmjs.org/@jridgewell/remapping/-/remapping-2.3.5.tgz",
++      "integrity": "sha512-LI9u/+laYG4Ds1TDKSJW2YPrIlcVYOwi2fUC6xB43lueCjgxV4lffOCZCtYFiH6TNOX+tQKXx97T4IKHbhyHEQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@jridgewell/gen-mapping": "^0.3.5",
++        "@jridgewell/trace-mapping": "^0.3.24"
++      }
++    },
++    "node_modules/@jridgewell/resolve-uri": {
++      "version": "3.1.2",
++      "resolved": "https://registry.npmjs.org/@jridgewell/resolve-uri/-/resolve-uri-3.1.2.tgz",
++      "integrity": "sha512-bRISgCIjP20/tbWSPWMEi54QVPRZExkuD9lJL+UIxUKtwVJA8wW1Trb1jMs1RFXo1CBTNZ/5hpC9QvmKWdopKw==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=6.0.0"
++      }
++    },
++    "node_modules/@jridgewell/sourcemap-codec": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@jridgewell/sourcemap-codec/-/sourcemap-codec-1.6.0.tgz",
++      "integrity": "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==",
++      "dev": true,
++      "license": "MIT"
++    },
++    "node_modules/@jridgewell/trace-mapping": {
++      "version": "0.3.31",
++      "resolved": "https://registry.npmjs.org/@jridgewell/trace-mapping/-/trace-mapping-0.3.31.tgz",
++      "integrity": "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@jridgewell/resolve-uri": "^3.1.0",
++        "@jridgewell/sourcemap-codec": "^1.4.14"
++      }
++    },
++    "node_modules/@napi-rs/wasm-runtime": {
++      "version": "1.2.6",
++      "resolved": "https://registry.npmjs.org/@napi-rs/wasm-runtime/-/wasm-runtime-1.2.6.tgz",
++      "integrity": "sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw==",
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "@tybys/wasm-util": "^0.10.3"
+       },
+-      "optionalDependencies": {
+-        "@img/sharp-libvips-linux-arm": "1.3.4"
++      "engines": {
++        "node": "^20.19.0 || ^22.13.0 || >=23.5.0"
++      },
++      "funding": {
++        "type": "github",
++        "url": "https://github.com/sponsors/Brooooooklyn"
++      },
++      "peerDependencies": {
++        "@emnapi/core": "^1.7.1 || 2.0.0-beta.2",
++        "@emnapi/runtime": "^1.7.1 || 2.0.0-beta.2"
+       }
+     },
+-    "node_modules/@img/sharp-linux-arm64": {
+-      "version": "0.35.5",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-linux-arm64/-/sharp-linux-arm64-0.35.5.tgz",
+-      "integrity": "sha512-LYVx5JTsOM2CBzmxreh+nl64/3H6Xb09iSLknqH47z2T2DFFxDeFLP5y4dJwe6H7uGQlHPyEEtIqyo3DYsRwdQ==",
++    "node_modules/@next/env": {
++      "version": "16.4.3",
++      "resolved": "https://registry.npmjs.org/@next/env/-/env-16.4.3.tgz",
++      "integrity": "sha512-a7tz1QCcWWkwC/rPJcPMJk/UNRu9CFhDd3OHYE5hddbJrs8BqRTalxI6GlKCWEGzRLHN+S/B7a4PAHCtm25aBQ==",
++      "license": "MIT"
++    },
++    "node_modules/@next/eslint-plugin-next": {
++      "version": "16.4.3",
++      "resolved": "https://registry.npmjs.org/@next/eslint-plugin-next/-/eslint-plugin-next-16.4.3.tgz",
++      "integrity": "sha512-oxuC06wt/71h6ACYCV9GbKOfnf5a7VlRe/p80YHTut15TNgDEmynDnaq8t/xhy5rlvk7dhItIPs6H3rvIM4kyw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@eslint-community/eslint-utils": "4.9.1",
++        "fast-glob": "3.3.1"
++      }
++    },
++    "node_modules/@next/eslint-plugin-next/node_modules/@eslint-community/eslint-utils": {
++      "version": "4.9.1",
++      "resolved": "https://registry.npmjs.org/@eslint-community/eslint-utils/-/eslint-utils-4.9.1.tgz",
++      "integrity": "sha512-phrYmNiYppR7znFEdqgfWHXR6NCkZEK7hwWDHZUjit/2/U0r6XvkDl0SYnoM51Hq7FhCGdLDT6zxCCOY1hexsQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "eslint-visitor-keys": "^3.4.3"
++      },
++      "engines": {
++        "node": "^12.22.0 || ^14.17.0 || >=16.0.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/eslint"
++      },
++      "peerDependencies": {
++        "eslint": "^6.0.0 || ^7.0.0 || >=8.0.0"
++      }
++    },
++    "node_modules/@next/eslint-plugin-next/node_modules/eslint-visitor-keys": {
++      "version": "3.4.3",
++      "resolved": "https://registry.npmjs.org/eslint-visitor-keys/-/eslint-visitor-keys-3.4.3.tgz",
++      "integrity": "sha512-wpc+LXeiyiisxPlEkUzU6svyS1frIO3Mgxj1fdy7Pm8Ygzguax2N3Fa/D/ag1WqbOprdI+uY6wMUl8/a2G+iag==",
++      "dev": true,
++      "license": "Apache-2.0",
++      "engines": {
++        "node": "^12.22.0 || ^14.17.0 || >=16.0.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/eslint"
++      }
++    },
++    "node_modules/@next/swc-darwin-arm64": {
++      "version": "16.4.3",
++      "resolved": "https://registry.npmjs.org/@next/swc-darwin-arm64/-/swc-darwin-arm64-16.4.3.tgz",
++      "integrity": "sha512-4yq5EXBt+VDtAZwTyfijaFp5D2C5oz3Ikw5a2kiX2K9nw72vrZX2q5UuAlkPtUMO1tQz6JTKpaKWjS7OOefTDQ==",
+       "cpu": [
+         "arm64"
+       ],
+-      "libc": [
+-        "glibc"
+-      ],
+-      "license": "Apache-2.0",
++      "license": "MIT",
+       "optional": true,
+       "os": [
+-        "linux"
++        "darwin"
+       ],
+       "engines": {
+-        "node": ">=20.9.0"
+-      },
+-      "funding": {
+-        "url": "https://opencollective.com/libvips"
+-      },
+-      "optionalDependencies": {
+-        "@img/sharp-libvips-linux-arm64": "1.3.4"
++        "node": ">= 10"
++      }
++    },
++    "node_modules/@next/swc-darwin-x64": {
++      "version": "16.4.3",
++      "resolved": "https://registry.npmjs.org/@next/swc-darwin-x64/-/swc-darwin-x64-16.4.3.tgz",
++      "integrity": "sha512-1Rvkn/LUhnEF8WxnRkOrqGhbwXui1bkWFxONKIbN+r7C+9KHDSZ+iUoj4CzymVMWUyZIyx9szcb9+kbKhD500A==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">= 10"
+       }
+     },
+-    "node_modules/@img/sharp-linux-ppc64": {
+-      "version": "0.35.5",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-linux-ppc64/-/sharp-linux-ppc64-0.35.5.tgz",
+-      "integrity": "sha512-QVxAAq8evVRI9ia2vqgwrmWucn5Dfv+JdWzj75pD8omHLPSP7f8p20O8jxzjCcuCEQEOtYOZUmX1hkiZ0kdevA==",
++    "node_modules/@next/swc-linux-arm64-gnu": {
++      "version": "16.4.3",
++      "resolved": "https://registry.npmjs.org/@next/swc-linux-arm64-gnu/-/swc-linux-arm64-gnu-16.4.3.tgz",
++      "integrity": "sha512-dCKpXErGg3abUM6t5JTJV/ottVBTStJB5lRJTbgdUdQaQ+jNHiK56Hsc0YAEg/rinSh42hYG3HWiYmEMdilnxg==",
+       "cpu": [
+-        "ppc64"
+-      ],
+-      "libc": [
+-        "glibc"
++        "arm64"
+       ],
+-      "license": "Apache-2.0",
++      "license": "MIT",
+       "optional": true,
+       "os": [
+         "linux"
+       ],
+       "engines": {
+-        "node": ">=20.9.0"
+-      },
+-      "funding": {
+-        "url": "https://opencollective.com/libvips"
+-      },
+-      "optionalDependencies": {
+-        "@img/sharp-libvips-linux-ppc64": "1.3.4"
++        "node": ">= 10"
+       }
+     },
+-    "node_modules/@img/sharp-linux-riscv64": {
+-      "version": "0.35.5",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-linux-riscv64/-/sharp-linux-riscv64-0.35.5.tgz",
+-      "integrity": "sha512-LtdreXguaavKODPIfzJ4kffx7UNt1omwtK0rch4EBbbSTXPnxWmYSayXdLJw0fJzQ97kHt1gL/yh4tvU+nCyRQ==",
++    "node_modules/@next/swc-linux-arm64-musl": {
++      "version": "16.4.3",
++      "resolved": "https://registry.npmjs.org/@next/swc-linux-arm64-musl/-/swc-linux-arm64-musl-16.4.3.tgz",
++      "integrity": "sha512-WwYbhWkhYBvBtib1K4W0kL8MW2snBD2A5b3SN4vPpqalZbZs5+bQ1yzAdepVoOqrFfEW3dmREy4Zs1MrWcrFbw==",
+       "cpu": [
+-        "riscv64"
+-      ],
+-      "libc": [
+-        "glibc"
++        "arm64"
+       ],
+-      "license": "Apache-2.0",
++      "license": "MIT",
+       "optional": true,
+       "os": [
+         "linux"
+       ],
+       "engines": {
+-        "node": ">=20.9.0"
+-      },
+-      "funding": {
+-        "url": "https://opencollective.com/libvips"
+-      },
+-      "optionalDependencies": {
+-        "@img/sharp-libvips-linux-riscv64": "1.3.4"
++        "node": ">= 10"
+       }
+     },
+-    "node_modules/@img/sharp-linux-s390x": {
+-      "version": "0.35.5",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-linux-s390x/-/sharp-linux-s390x-0.35.5.tgz",
+-      "integrity": "sha512-UZasTOFiYzotTsGOCu42BfUzP6Tu6Do/947iRm1RsLKvlllxwGcn4RN27LibGWceix4Y+Pmw3jsnTcCQIgWjqA==",
++    "node_modules/@next/swc-linux-x64-gnu": {
++      "version": "16.4.3",
++      "resolved": "https://registry.npmjs.org/@next/swc-linux-x64-gnu/-/swc-linux-x64-gnu-16.4.3.tgz",
++      "integrity": "sha512-QymWvfUwDEC5/lpJOsxX5VAbyoR2D13+2Jsjz4be7gT4LPqEgdpkeLIR/HFfCLgKzoMhpJbp6I/JnogyNZHcaA==",
+       "cpu": [
+-        "s390x"
+-      ],
+-      "libc": [
+-        "glibc"
++        "x64"
+       ],
+-      "license": "Apache-2.0",
++      "license": "MIT",
+       "optional": true,
+       "os": [
+         "linux"
+       ],
+       "engines": {
+-        "node": ">=20.9.0"
+-      },
+-      "funding": {
+-        "url": "https://opencollective.com/libvips"
+-      },
+-      "optionalDependencies": {
+-        "@img/sharp-libvips-linux-s390x": "1.3.4"
++        "node": ">= 10"
+       }
+     },
+-    "node_modules/@img/sharp-linux-x64": {
+-      "version": "0.35.5",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-linux-x64/-/sharp-linux-x64-0.35.5.tgz",
+-      "integrity": "sha512-SxFtLTeJInhAA9Q836kux2vZNeOBQEx658qvbboZScr0wIARym3IcGmW7KpVD5sbVg0Ojy+udFQdayYIZyoNog==",
++    "node_modules/@next/swc-linux-x64-musl": {
++      "version": "16.4.3",
++      "resolved": "https://registry.npmjs.org/@next/swc-linux-x64-musl/-/swc-linux-x64-musl-16.4.3.tgz",
++      "integrity": "sha512-Vmjd9D7DpA4Vv3cUlr82QWgJD/BQZmns801vtC5VWHg6jCIA4a5vMKpQnfrM2pyCrp2eV0ENdUg4PlN3bAc2Yw==",
+       "cpu": [
+         "x64"
+       ],
+-      "libc": [
+-        "glibc"
+-      ],
+-      "license": "Apache-2.0",
++      "license": "MIT",
+       "optional": true,
+       "os": [
+         "linux"
+       ],
+       "engines": {
+-        "node": ">=20.9.0"
+-      },
+-      "funding": {
+-        "url": "https://opencollective.com/libvips"
+-      },
+-      "optionalDependencies": {
+-        "@img/sharp-libvips-linux-x64": "1.3.4"
++        "node": ">= 10"
+       }
+     },
+-    "node_modules/@img/sharp-linuxmusl-arm64": {
+-      "version": "0.35.5",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-linuxmusl-arm64/-/sharp-linuxmusl-arm64-0.35.5.tgz",
+-      "integrity": "sha512-9HbMclmI1zlNkFRs3z9/eBtDjfD0sGlrX1z6b1qwmiFY5ElDLh4BC0LPBdVp7z1DXFiKlIcznf+ZlsuZzLxQqg==",
++    "node_modules/@next/swc-win32-arm64-msvc": {
++      "version": "16.4.3",
++      "resolved": "https://registry.npmjs.org/@next/swc-win32-arm64-msvc/-/swc-win32-arm64-msvc-16.4.3.tgz",
++      "integrity": "sha512-lG1pPdPLk7gTyGb00n5JIMLdBJgjb+UEhSdZvFbhUMg0DyC6z4B7RnpSKF9VCd4imkLObVbXOFA0kFCpw7yFow==",
+       "cpu": [
+         "arm64"
+       ],
+-      "libc": [
+-        "musl"
+-      ],
+-      "license": "Apache-2.0",
++      "license": "MIT",
+       "optional": true,
+       "os": [
+-        "linux"
++        "win32"
+       ],
+       "engines": {
+-        "node": ">=20.9.0"
+-      },
+-      "funding": {
+-        "url": "https://opencollective.com/libvips"
+-      },
+-      "optionalDependencies": {
+-        "@img/sharp-libvips-linuxmusl-arm64": "1.3.4"
++        "node": ">= 10"
+       }
+     },
+-    "node_modules/@img/sharp-linuxmusl-x64": {
+-      "version": "0.35.5",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-linuxmusl-x64/-/sharp-linuxmusl-x64-0.35.5.tgz",
+-      "integrity": "sha512-4KOphqB035HrVdqLZfCgMzzERrQkkzOwRhl4OAkRO1YCldbaFjySXMaK534Mo0V+LndnlJk+sbUyLeU0ULyD1A==",
++    "node_modules/@next/swc-win32-x64-msvc": {
++      "version": "16.4.3",
++      "resolved": "https://registry.npmjs.org/@next/swc-win32-x64-msvc/-/swc-win32-x64-msvc-16.4.3.tgz",
++      "integrity": "sha512-NmQC9RkJdnPXRaMxtkCzobB3teVjqF33oSOnwDfi+XYGWWYpt+xlGK3mtktSKLbdjwaWbJu2OkkMiRFGUUncKg==",
+       "cpu": [
+         "x64"
+       ],
+-      "libc": [
+-        "musl"
+-      ],
+-      "license": "Apache-2.0",
++      "license": "MIT",
+       "optional": true,
+       "os": [
+-        "linux"
++        "win32"
+       ],
+       "engines": {
+-        "node": ">=20.9.0"
+-      },
+-      "funding": {
+-        "url": "https://opencollective.com/libvips"
+-      },
+-      "optionalDependencies": {
+-        "@img/sharp-libvips-linuxmusl-x64": "1.3.4"
++        "node": ">= 10"
+       }
+     },
+-    "node_modules/@img/sharp-wasm32": {
+-      "version": "0.35.5",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-wasm32/-/sharp-wasm32-0.35.5.tgz",
+-      "integrity": "sha512-Ptsga1su4tQx+LLF1ECS9U6nz5kmrXKo6XVbtR48Ke3ZRxxgaWBu7IDtEe1quo8hiupwm6WFqxVlXaSf7IINGQ==",
+-      "license": "Apache-2.0 AND LGPL-3.0-or-later AND MIT",
+-      "optional": true,
++    "node_modules/@nodelib/fs.scandir": {
++      "version": "2.1.5",
++      "resolved": "https://registry.npmjs.org/@nodelib/fs.scandir/-/fs.scandir-2.1.5.tgz",
++      "integrity": "sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g==",
++      "dev": true,
++      "license": "MIT",
+       "dependencies": {
+-        "@emnapi/runtime": "^1.11.3"
++        "@nodelib/fs.stat": "2.0.5",
++        "run-parallel": "^1.1.9"
+       },
+       "engines": {
+-        "node": ">=20.9.0"
+-      },
+-      "funding": {
+-        "url": "https://opencollective.com/libvips"
++        "node": ">= 8"
+       }
+     },
+-    "node_modules/@img/sharp-webcontainers-wasm32": {
+-      "version": "0.35.5",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-webcontainers-wasm32/-/sharp-webcontainers-wasm32-0.35.5.tgz",
+-      "integrity": "sha512-hfhF/FmoQyTUkA0bIKFOtw536BQSeBMe6BF6QyWlrPxT754+TFLaZ7sKKTfvvM0yJgKgaYTwnFCIZ/GuDw5SUA==",
+-      "cpu": [
+-        "wasm32"
+-      ],
+-      "license": "Apache-2.0",
+-      "optional": true,
++    "node_modules/@nodelib/fs.stat": {
++      "version": "2.0.5",
++      "resolved": "https://registry.npmjs.org/@nodelib/fs.stat/-/fs.stat-2.0.5.tgz",
++      "integrity": "sha512-RkhPPp2zrqDAQA/2jNhnztcPAlv64XdhIp7a7454A5ovI7Bukxgt7MX7udwAu3zg1DcpPU0rz3VV1SeaqvY4+A==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">= 8"
++      }
++    },
++    "node_modules/@nodelib/fs.walk": {
++      "version": "1.2.8",
++      "resolved": "https://registry.npmjs.org/@nodelib/fs.walk/-/fs.walk-1.2.8.tgz",
++      "integrity": "sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==",
++      "dev": true,
++      "license": "MIT",
+       "dependencies": {
+-        "@img/sharp-wasm32": "0.35.5"
++        "@nodelib/fs.scandir": "2.1.5",
++        "fastq": "^1.6.0"
+       },
+       "engines": {
+-        "node": ">=20.9.0"
++        "node": ">= 8"
++      }
++    },
++    "node_modules/@nolyfill/is-core-module": {
++      "version": "1.0.39",
++      "resolved": "https://registry.npmjs.org/@nolyfill/is-core-module/-/is-core-module-1.0.39.tgz",
++      "integrity": "sha512-nn5ozdjYQpUCZlWGuxcJY/KpxkWQs4DcbMCmKojjyrYDEAGy4Ce19NN4v5MduafTwJlbKc99UA8YhSVqq9yPZA==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=12.4.0"
++      }
++    },
++    "node_modules/@reduxjs/toolkit": {
++      "version": "2.14.0",
++      "resolved": "https://registry.npmjs.org/@reduxjs/toolkit/-/toolkit-2.14.0.tgz",
++      "integrity": "sha512-m/PxMwRe0xLL6XUsAgy0YjInklHcfi9uMwFhJk+QINqjxqPvyc89T5cMjszA5bDmTE0gwGc7zr9LRO4gL+mhaw==",
++      "license": "MIT",
++      "dependencies": {
++        "@standard-schema/spec": "^1.0.0",
++        "@standard-schema/utils": "^0.3.0",
++        "immer": "^11.2.9",
++        "redux": "^5.0.1",
++        "redux-thunk": "^3.1.0",
++        "reselect": "^5.1.0"
+       },
+-      "funding": {
+-        "url": "https://opencollective.com/libvips"
++      "peerDependencies": {
++        "@types/react": "*",
++        "react": "^16.9.0 || ^17.0.0 || ^18 || ^19",
++        "react-redux": "^7.2.1 || ^8.1.3 || ^9.0.0"
++      },
++      "peerDependenciesMeta": {
++        "@types/react": {
++          "optional": true
++        },
++        "react": {
++          "optional": true
++        },
++        "react-redux": {
++          "optional": true
++        }
+       }
+     },
+-    "node_modules/@img/sharp-win32-arm64": {
+-      "version": "0.35.5",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-win32-arm64/-/sharp-win32-arm64-0.35.5.tgz",
+-      "integrity": "sha512-X4t7g+7ZA5DKblCBEXGjUqqemj4vczING/5viFwAL8h4N3qYeyjwdCvRLHi4EdOUI+2Z7UFlp1VM+p/AuEtm6Q==",
++    "node_modules/@rollup/rollup-android-arm-eabi": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-android-arm-eabi/-/rollup-android-arm-eabi-4.69.1.tgz",
++      "integrity": "sha512-sCxEAuzIiiqKvOqniRjG7hA5XdxnjGI75fizhb8WoycNP+HIKtO/BQGtVCxtlWZD8+xI+WvtHYXKDiwlf8skDg==",
++      "cpu": [
++        "arm"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "android"
++      ]
++    },
++    "node_modules/@rollup/rollup-android-arm64": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-android-arm64/-/rollup-android-arm64-4.69.1.tgz",
++      "integrity": "sha512-jXds5O/FbKFEblo7pZzaiqJk8mK0A2jH3sxZy0t8XyyGT0L6NGPkURBlCySOQj7usO7o8F1oeKdcGISQjIC4rA==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "android"
++      ]
++    },
++    "node_modules/@rollup/rollup-android-x64": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-android-x64/-/rollup-android-x64-4.69.1.tgz",
++      "integrity": "sha512-OsNys8AqzoeyfCCHxB8yyOGOlg2IsCqB6jZG3V7lP1k42n96+D/5weBUxAfDr4F9VgvDaT1KQZCpCokw4n6+pw==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "android"
++      ]
++    },
++    "node_modules/@rollup/rollup-darwin-arm64": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-darwin-arm64/-/rollup-darwin-arm64-4.69.1.tgz",
++      "integrity": "sha512-lMId5BFhUyDt/PsbeNkuU5mRz8pT8z3uH7UEVNEognzAcCeURGE6wPHCYDGJxk26DEs+hMLgHorbcAVKGctCNg==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "darwin"
++      ]
++    },
++    "node_modules/@rollup/rollup-darwin-x64": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-darwin-x64/-/rollup-darwin-x64-4.69.1.tgz",
++      "integrity": "sha512-LXGbkadbp+YtMyeFz4+OUtEU9jJs/DFtlWb6+xXig1OnM6UQBmHAO1TxKsO1prbWB8/bKzGZl0dusz3hdASZxg==",
+       "cpu": [
+-        "arm64"
++        "x64"
+       ],
+-      "license": "Apache-2.0 AND LGPL-3.0-or-later",
++      "dev": true,
++      "license": "MIT",
+       "optional": true,
+       "os": [
+-        "win32"
+-      ],
+-      "engines": {
+-        "node": ">=20.9.0"
+-      },
+-      "funding": {
+-        "url": "https://opencollective.com/libvips"
+-      }
++        "darwin"
++      ]
+     },
+-    "node_modules/@img/sharp-win32-ia32": {
+-      "version": "0.35.5",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-win32-ia32/-/sharp-win32-ia32-0.35.5.tgz",
+-      "integrity": "sha512-5Zm82LoBc43nhwNybZlG7Y1KO//Zhsn306fQl29ZOuStHLGTo3BWL83q3cznX0poxSAMuYL1On/BHBxkBeKr6A==",
++    "node_modules/@rollup/rollup-freebsd-arm64": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-freebsd-arm64/-/rollup-freebsd-arm64-4.69.1.tgz",
++      "integrity": "sha512-1TqVjgaRHdf9Lt8VDUrGGp0jnRcDPz+bQzXinLec8b45HdE+xhMWQCfL69aLhGZcPGXLQ/d5GW0Hubl/7CSSzQ==",
+       "cpu": [
+-        "ia32"
++        "arm64"
+       ],
+-      "license": "Apache-2.0 AND LGPL-3.0-or-later",
++      "dev": true,
++      "license": "MIT",
+       "optional": true,
+       "os": [
+-        "win32"
+-      ],
+-      "engines": {
+-        "node": "^20.9.0"
+-      },
+-      "funding": {
+-        "url": "https://opencollective.com/libvips"
+-      }
++        "freebsd"
++      ]
+     },
+-    "node_modules/@img/sharp-win32-x64": {
+-      "version": "0.35.5",
+-      "resolved": "https://registry.npmjs.org/@img/sharp-win32-x64/-/sharp-win32-x64-0.35.5.tgz",
+-      "integrity": "sha512-x76eH0vEiHlcMQu8Y8IenntaACtddpT6W0wmXtWrnKcnKI7ME5DdgqhAD6SEWOEl1v2zDvkZDhFA9KnURwpfqg==",
++    "node_modules/@rollup/rollup-freebsd-x64": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-freebsd-x64/-/rollup-freebsd-x64-4.69.1.tgz",
++      "integrity": "sha512-BiHfDJHCa2esEDIOJCI2uyakP8Ln9iaUrKdVb0+nUMWXcaoTvJT5ZURhe86pVp8G7QQ3iNQfHWOfBDLJeOZVgQ==",
+       "cpu": [
+         "x64"
+       ],
+-      "license": "Apache-2.0 AND LGPL-3.0-or-later",
++      "dev": true,
++      "license": "MIT",
+       "optional": true,
+       "os": [
+-        "win32"
+-      ],
+-      "engines": {
+-        "node": ">=20.9.0"
+-      },
+-      "funding": {
+-        "url": "https://opencollective.com/libvips"
+-      }
++        "freebsd"
++      ]
+     },
+-    "node_modules/@jridgewell/gen-mapping": {
+-      "version": "0.3.13",
+-      "resolved": "https://registry.npmjs.org/@jridgewell/gen-mapping/-/gen-mapping-0.3.13.tgz",
+-      "integrity": "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==",
++    "node_modules/@rollup/rollup-linux-arm-gnueabihf": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-arm-gnueabihf/-/rollup-linux-arm-gnueabihf-4.69.1.tgz",
++      "integrity": "sha512-/JYdUwNaWv+qFZEtxBUrbM5eiJx1DplFtTqN0Buc9gdOJBw7aKX5vqpCk4823BoLP0s4A9DYg2qEhOZDwsw/Lg==",
++      "cpu": [
++        "arm"
++      ],
+       "dev": true,
+       "license": "MIT",
+-      "dependencies": {
+-        "@jridgewell/sourcemap-codec": "^1.5.0",
+-        "@jridgewell/trace-mapping": "^0.3.24"
+-      }
++      "optional": true,
++      "os": [
++        "linux"
++      ]
+     },
+-    "node_modules/@jridgewell/remapping": {
+-      "version": "2.3.5",
+-      "resolved": "https://registry.npmjs.org/@jridgewell/remapping/-/remapping-2.3.5.tgz",
+-      "integrity": "sha512-LI9u/+laYG4Ds1TDKSJW2YPrIlcVYOwi2fUC6xB43lueCjgxV4lffOCZCtYFiH6TNOX+tQKXx97T4IKHbhyHEQ==",
++    "node_modules/@rollup/rollup-linux-arm-musleabihf": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-arm-musleabihf/-/rollup-linux-arm-musleabihf-4.69.1.tgz",
++      "integrity": "sha512-7AATkTU0K8z8sIguTsUKO2i7OL8Q/r//1FfWxtwE5c6CzoIp03k0LP9JAAjXl7L520jbWt7TcnJ897e1XBumYw==",
++      "cpu": [
++        "arm"
++      ],
+       "dev": true,
+       "license": "MIT",
+-      "dependencies": {
+-        "@jridgewell/gen-mapping": "^0.3.5",
+-        "@jridgewell/trace-mapping": "^0.3.24"
+-      }
++      "optional": true,
++      "os": [
++        "linux"
++      ]
+     },
+-    "node_modules/@jridgewell/resolve-uri": {
+-      "version": "3.1.2",
+-      "resolved": "https://registry.npmjs.org/@jridgewell/resolve-uri/-/resolve-uri-3.1.2.tgz",
+-      "integrity": "sha512-bRISgCIjP20/tbWSPWMEi54QVPRZExkuD9lJL+UIxUKtwVJA8wW1Trb1jMs1RFXo1CBTNZ/5hpC9QvmKWdopKw==",
++    "node_modules/@rollup/rollup-linux-arm64-gnu": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-arm64-gnu/-/rollup-linux-arm64-gnu-4.69.1.tgz",
++      "integrity": "sha512-fgcL+1NuR6sc1W48xMoDe0wyAWGrbMazJr0XWkr2HmFf4RX/D5nI7H6qx63juiJd3h72qfxIXaLHcTszMq1XxQ==",
++      "cpu": [
++        "arm64"
++      ],
+       "dev": true,
+       "license": "MIT",
+-      "engines": {
+-        "node": ">=6.0.0"
+-      }
+-    },
+-    "node_modules/@jridgewell/sourcemap-codec": {
+-      "version": "1.6.0",
+-      "resolved": "https://registry.npmjs.org/@jridgewell/sourcemap-codec/-/sourcemap-codec-1.6.0.tgz",
+-      "integrity": "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==",
+-      "dev": true,
+-      "license": "MIT"
++      "optional": true,
++      "os": [
++        "linux"
++      ]
+     },
+-    "node_modules/@jridgewell/trace-mapping": {
+-      "version": "0.3.31",
+-      "resolved": "https://registry.npmjs.org/@jridgewell/trace-mapping/-/trace-mapping-0.3.31.tgz",
+-      "integrity": "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==",
++    "node_modules/@rollup/rollup-linux-arm64-musl": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-arm64-musl/-/rollup-linux-arm64-musl-4.69.1.tgz",
++      "integrity": "sha512-QEQcLTo84tZ1Z9s8vwuCT9KsQmxy+WGBssFTZU8BODHR4f9uywy0R7veeAipnY9JPAI+V45ZDJ89ceoYLLX4SA==",
++      "cpu": [
++        "arm64"
++      ],
+       "dev": true,
+       "license": "MIT",
+-      "dependencies": {
+-        "@jridgewell/resolve-uri": "^3.1.0",
+-        "@jridgewell/sourcemap-codec": "^1.4.14"
+-      }
++      "optional": true,
++      "os": [
++        "linux"
++      ]
+     },
+-    "node_modules/@napi-rs/wasm-runtime": {
+-      "version": "1.2.6",
+-      "resolved": "https://registry.npmjs.org/@napi-rs/wasm-runtime/-/wasm-runtime-1.2.6.tgz",
+-      "integrity": "sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw==",
++    "node_modules/@rollup/rollup-linux-loong64-gnu": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-loong64-gnu/-/rollup-linux-loong64-gnu-4.69.1.tgz",
++      "integrity": "sha512-102cDq5JJvbxdtUDb5LwzOEjq0yStgKHda9SEg3d33oZGC5xkNIdLKUDqYGtR1SJN1vGV3QtQiBxUZdNopC1Hw==",
++      "cpu": [
++        "loong64"
++      ],
+       "dev": true,
+       "license": "MIT",
+       "optional": true,
+-      "dependencies": {
+-        "@tybys/wasm-util": "^0.10.3"
+-      },
+-      "engines": {
+-        "node": "^20.19.0 || ^22.13.0 || >=23.5.0"
+-      },
+-      "funding": {
+-        "type": "github",
+-        "url": "https://github.com/sponsors/Brooooooklyn"
+-      },
+-      "peerDependencies": {
+-        "@emnapi/core": "^1.7.1 || 2.0.0-beta.2",
+-        "@emnapi/runtime": "^1.7.1 || 2.0.0-beta.2"
+-      }
+-    },
+-    "node_modules/@next/env": {
+-      "version": "16.4.3",
+-      "resolved": "https://registry.npmjs.org/@next/env/-/env-16.4.3.tgz",
+-      "integrity": "sha512-a7tz1QCcWWkwC/rPJcPMJk/UNRu9CFhDd3OHYE5hddbJrs8BqRTalxI6GlKCWEGzRLHN+S/B7a4PAHCtm25aBQ==",
+-      "license": "MIT"
++      "os": [
++        "linux"
++      ]
+     },
+-    "node_modules/@next/eslint-plugin-next": {
+-      "version": "16.4.3",
+-      "resolved": "https://registry.npmjs.org/@next/eslint-plugin-next/-/eslint-plugin-next-16.4.3.tgz",
+-      "integrity": "sha512-oxuC06wt/71h6ACYCV9GbKOfnf5a7VlRe/p80YHTut15TNgDEmynDnaq8t/xhy5rlvk7dhItIPs6H3rvIM4kyw==",
++    "node_modules/@rollup/rollup-linux-loong64-musl": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-loong64-musl/-/rollup-linux-loong64-musl-4.69.1.tgz",
++      "integrity": "sha512-u3Stzh5CjPKmLnrdCoxk6EALdkAlxic6TSvgl/+VWMUgdOw12iq1FtTlmbDkxsZKmyKz/c/MxW5Qjqbf8oz+nw==",
++      "cpu": [
++        "loong64"
++      ],
+       "dev": true,
+       "license": "MIT",
+-      "dependencies": {
+-        "@eslint-community/eslint-utils": "4.9.1",
+-        "fast-glob": "3.3.1"
+-      }
++      "optional": true,
++      "os": [
++        "linux"
++      ]
+     },
+-    "node_modules/@next/eslint-plugin-next/node_modules/@eslint-community/eslint-utils": {
+-      "version": "4.9.1",
+-      "resolved": "https://registry.npmjs.org/@eslint-community/eslint-utils/-/eslint-utils-4.9.1.tgz",
+-      "integrity": "sha512-phrYmNiYppR7znFEdqgfWHXR6NCkZEK7hwWDHZUjit/2/U0r6XvkDl0SYnoM51Hq7FhCGdLDT6zxCCOY1hexsQ==",
++    "node_modules/@rollup/rollup-linux-ppc64-gnu": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-ppc64-gnu/-/rollup-linux-ppc64-gnu-4.69.1.tgz",
++      "integrity": "sha512-swxB3KVxsUisFEIltDUi9TzdfeJcDfK+UPAtSwYMxL2Vb66GenjayIMkwZ/63E6c/YXXLlD5XWrAlvQwzwVopg==",
++      "cpu": [
++        "ppc64"
++      ],
+       "dev": true,
+       "license": "MIT",
+-      "dependencies": {
+-        "eslint-visitor-keys": "^3.4.3"
+-      },
+-      "engines": {
+-        "node": "^12.22.0 || ^14.17.0 || >=16.0.0"
+-      },
+-      "funding": {
+-        "url": "https://opencollective.com/eslint"
+-      },
+-      "peerDependencies": {
+-        "eslint": "^6.0.0 || ^7.0.0 || >=8.0.0"
+-      }
++      "optional": true,
++      "os": [
++        "linux"
++      ]
+     },
+-    "node_modules/@next/eslint-plugin-next/node_modules/eslint-visitor-keys": {
+-      "version": "3.4.3",
+-      "resolved": "https://registry.npmjs.org/eslint-visitor-keys/-/eslint-visitor-keys-3.4.3.tgz",
+-      "integrity": "sha512-wpc+LXeiyiisxPlEkUzU6svyS1frIO3Mgxj1fdy7Pm8Ygzguax2N3Fa/D/ag1WqbOprdI+uY6wMUl8/a2G+iag==",
++    "node_modules/@rollup/rollup-linux-ppc64-musl": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-ppc64-musl/-/rollup-linux-ppc64-musl-4.69.1.tgz",
++      "integrity": "sha512-PjZLbzl5r+nzSwxqY01lTxB3BjfsuExdBmBGKR1ZVZkXGaYSovLtfMmWzmUid6wmfJB8kXAkBruNxZ3TsSNQ9w==",
++      "cpu": [
++        "ppc64"
++      ],
+       "dev": true,
+-      "license": "Apache-2.0",
+-      "engines": {
+-        "node": "^12.22.0 || ^14.17.0 || >=16.0.0"
+-      },
+-      "funding": {
+-        "url": "https://opencollective.com/eslint"
+-      }
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ]
+     },
+-    "node_modules/@next/swc-darwin-arm64": {
+-      "version": "16.4.3",
+-      "resolved": "https://registry.npmjs.org/@next/swc-darwin-arm64/-/swc-darwin-arm64-16.4.3.tgz",
+-      "integrity": "sha512-4yq5EXBt+VDtAZwTyfijaFp5D2C5oz3Ikw5a2kiX2K9nw72vrZX2q5UuAlkPtUMO1tQz6JTKpaKWjS7OOefTDQ==",
++    "node_modules/@rollup/rollup-linux-riscv64-gnu": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-riscv64-gnu/-/rollup-linux-riscv64-gnu-4.69.1.tgz",
++      "integrity": "sha512-jfxumKunDjw0loeYY8UROvqlHj387mi+uTX17GNoJW6tNVR27Bsdo5tFT+DuK3gwVSTqRbLiI8WdeQ9ToBo/rQ==",
+       "cpu": [
+-        "arm64"
++        "riscv64"
+       ],
++      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+-        "darwin"
+-      ],
+-      "engines": {
+-        "node": ">= 10"
+-      }
++        "linux"
++      ]
+     },
+-    "node_modules/@next/swc-darwin-x64": {
+-      "version": "16.4.3",
+-      "resolved": "https://registry.npmjs.org/@next/swc-darwin-x64/-/swc-darwin-x64-16.4.3.tgz",
+-      "integrity": "sha512-1Rvkn/LUhnEF8WxnRkOrqGhbwXui1bkWFxONKIbN+r7C+9KHDSZ+iUoj4CzymVMWUyZIyx9szcb9+kbKhD500A==",
++    "node_modules/@rollup/rollup-linux-riscv64-musl": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-riscv64-musl/-/rollup-linux-riscv64-musl-4.69.1.tgz",
++      "integrity": "sha512-mAq8rMA5WzZR3SssDWsYuytH+N81PN8QajlkX9fMz6HVJk8V3oYTchtsM9XLLCmg8h3/ApKo+X64+HQbOjWxyA==",
+       "cpu": [
+-        "x64"
++        "riscv64"
+       ],
++      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+-        "darwin"
+-      ],
+-      "engines": {
+-        "node": ">= 10"
+-      }
++        "linux"
++      ]
+     },
+-    "node_modules/@next/swc-linux-arm64-gnu": {
+-      "version": "16.4.3",
+-      "resolved": "https://registry.npmjs.org/@next/swc-linux-arm64-gnu/-/swc-linux-arm64-gnu-16.4.3.tgz",
+-      "integrity": "sha512-dCKpXErGg3abUM6t5JTJV/ottVBTStJB5lRJTbgdUdQaQ+jNHiK56Hsc0YAEg/rinSh42hYG3HWiYmEMdilnxg==",
++    "node_modules/@rollup/rollup-linux-s390x-gnu": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-s390x-gnu/-/rollup-linux-s390x-gnu-4.69.1.tgz",
++      "integrity": "sha512-pRZh+DrTUS83CYGLDkAFX9QigC9C2AwCQ93jxcZfq17W6F99LuUqwFHA9AhgZcpV9mg+2L1DiSlpX4vh/jU2jg==",
+       "cpu": [
+-        "arm64"
+-      ],
+-      "libc": [
+-        "glibc"
++        "s390x"
+       ],
++      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+         "linux"
+-      ],
+-      "engines": {
+-        "node": ">= 10"
+-      }
++      ]
+     },
+-    "node_modules/@next/swc-linux-arm64-musl": {
+-      "version": "16.4.3",
+-      "resolved": "https://registry.npmjs.org/@next/swc-linux-arm64-musl/-/swc-linux-arm64-musl-16.4.3.tgz",
+-      "integrity": "sha512-WwYbhWkhYBvBtib1K4W0kL8MW2snBD2A5b3SN4vPpqalZbZs5+bQ1yzAdepVoOqrFfEW3dmREy4Zs1MrWcrFbw==",
++    "node_modules/@rollup/rollup-linux-x64-gnu": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-x64-gnu/-/rollup-linux-x64-gnu-4.69.1.tgz",
++      "integrity": "sha512-Kbm4FoPozFvVHKMXzvgorwSMy7wdA2mDY/dk3gsoHNxmNz9cslSmxf1V3KgvT99v62MNOqUYS+3ospRZ2l+hoA==",
+       "cpu": [
+-        "arm64"
+-      ],
+-      "libc": [
+-        "musl"
++        "x64"
+       ],
++      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+         "linux"
+-      ],
+-      "engines": {
+-        "node": ">= 10"
+-      }
++      ]
+     },
+-    "node_modules/@next/swc-linux-x64-gnu": {
+-      "version": "16.4.3",
+-      "resolved": "https://registry.npmjs.org/@next/swc-linux-x64-gnu/-/swc-linux-x64-gnu-16.4.3.tgz",
+-      "integrity": "sha512-QymWvfUwDEC5/lpJOsxX5VAbyoR2D13+2Jsjz4be7gT4LPqEgdpkeLIR/HFfCLgKzoMhpJbp6I/JnogyNZHcaA==",
++    "node_modules/@rollup/rollup-linux-x64-musl": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-linux-x64-musl/-/rollup-linux-x64-musl-4.69.1.tgz",
++      "integrity": "sha512-RNstQiIU1ViUIrrK9irG/jA3TD2w9o9OCgcavyR0GyzM9B6KvqbCc2tnSfwY5q0f6rS2ZWpe74tZX3Q7iAsCpg==",
+       "cpu": [
+         "x64"
+       ],
+-      "libc": [
+-        "glibc"
+-      ],
++      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+         "linux"
+-      ],
+-      "engines": {
+-        "node": ">= 10"
+-      }
++      ]
+     },
+-    "node_modules/@next/swc-linux-x64-musl": {
+-      "version": "16.4.3",
+-      "resolved": "https://registry.npmjs.org/@next/swc-linux-x64-musl/-/swc-linux-x64-musl-16.4.3.tgz",
+-      "integrity": "sha512-Vmjd9D7DpA4Vv3cUlr82QWgJD/BQZmns801vtC5VWHg6jCIA4a5vMKpQnfrM2pyCrp2eV0ENdUg4PlN3bAc2Yw==",
++    "node_modules/@rollup/rollup-openbsd-x64": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-openbsd-x64/-/rollup-openbsd-x64-4.69.1.tgz",
++      "integrity": "sha512-tpm4c2fYArjIFYQlhXzchMT8ex9egIZuqa8L68YLIOPsPOA7Q+h+vU6Y6yf/asODtPToSJGDtUYNELPx56YsTg==",
+       "cpu": [
+         "x64"
+       ],
+-      "libc": [
+-        "musl"
+-      ],
++      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+-        "linux"
+-      ],
+-      "engines": {
+-        "node": ">= 10"
+-      }
++        "openbsd"
++      ]
+     },
+-    "node_modules/@next/swc-win32-arm64-msvc": {
+-      "version": "16.4.3",
+-      "resolved": "https://registry.npmjs.org/@next/swc-win32-arm64-msvc/-/swc-win32-arm64-msvc-16.4.3.tgz",
+-      "integrity": "sha512-lG1pPdPLk7gTyGb00n5JIMLdBJgjb+UEhSdZvFbhUMg0DyC6z4B7RnpSKF9VCd4imkLObVbXOFA0kFCpw7yFow==",
++    "node_modules/@rollup/rollup-openharmony-arm64": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-openharmony-arm64/-/rollup-openharmony-arm64-4.69.1.tgz",
++      "integrity": "sha512-bTk0Q4MazBUJiAatuiB94cxEsh1R6SdBG8W7lxUQEoYoI+lrZK2173lImxWa1hZ8SGXCnN4TASxQj8Q5iqdGaw==",
+       "cpu": [
+         "arm64"
+       ],
++      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+-        "win32"
+-      ],
+-      "engines": {
+-        "node": ">= 10"
+-      }
++        "openharmony"
++      ]
+     },
+-    "node_modules/@next/swc-win32-x64-msvc": {
+-      "version": "16.4.3",
+-      "resolved": "https://registry.npmjs.org/@next/swc-win32-x64-msvc/-/swc-win32-x64-msvc-16.4.3.tgz",
+-      "integrity": "sha512-NmQC9RkJdnPXRaMxtkCzobB3teVjqF33oSOnwDfi+XYGWWYpt+xlGK3mtktSKLbdjwaWbJu2OkkMiRFGUUncKg==",
++    "node_modules/@rollup/rollup-win32-arm64-msvc": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-win32-arm64-msvc/-/rollup-win32-arm64-msvc-4.69.1.tgz",
++      "integrity": "sha512-bUDnKDQTlUWAZ+FME2Tn6MoEW2xmcfROZrqr0BKSTL4lXfepqNI0aXZVFuQb4P1KzUHnOPNesSjjALzY/fZWGg==",
+       "cpu": [
+-        "x64"
++        "arm64"
+       ],
++      "dev": true,
+       "license": "MIT",
+       "optional": true,
+       "os": [
+         "win32"
+-      ],
+-      "engines": {
+-        "node": ">= 10"
+-      }
+-    },
+-    "node_modules/@nodelib/fs.scandir": {
+-      "version": "2.1.5",
+-      "resolved": "https://registry.npmjs.org/@nodelib/fs.scandir/-/fs.scandir-2.1.5.tgz",
+-      "integrity": "sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g==",
+-      "dev": true,
+-      "license": "MIT",
+-      "dependencies": {
+-        "@nodelib/fs.stat": "2.0.5",
+-        "run-parallel": "^1.1.9"
+-      },
+-      "engines": {
+-        "node": ">= 8"
+-      }
++      ]
+     },
+-    "node_modules/@nodelib/fs.stat": {
+-      "version": "2.0.5",
+-      "resolved": "https://registry.npmjs.org/@nodelib/fs.stat/-/fs.stat-2.0.5.tgz",
+-      "integrity": "sha512-RkhPPp2zrqDAQA/2jNhnztcPAlv64XdhIp7a7454A5ovI7Bukxgt7MX7udwAu3zg1DcpPU0rz3VV1SeaqvY4+A==",
++    "node_modules/@rollup/rollup-win32-ia32-msvc": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-win32-ia32-msvc/-/rollup-win32-ia32-msvc-4.69.1.tgz",
++      "integrity": "sha512-jEkve8EoQY2CB8W99GM4bbi1/aAncAOIgd/d2uCf2bE1wReqyvEz11rvuq5CkXsh3MfWNF6yFVBCQRz6Do53jw==",
++      "cpu": [
++        "ia32"
++      ],
+       "dev": true,
+       "license": "MIT",
+-      "engines": {
+-        "node": ">= 8"
+-      }
++      "optional": true,
++      "os": [
++        "win32"
++      ]
+     },
+-    "node_modules/@nodelib/fs.walk": {
+-      "version": "1.2.8",
+-      "resolved": "https://registry.npmjs.org/@nodelib/fs.walk/-/fs.walk-1.2.8.tgz",
+-      "integrity": "sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==",
++    "node_modules/@rollup/rollup-win32-x64-gnu": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-win32-x64-gnu/-/rollup-win32-x64-gnu-4.69.1.tgz",
++      "integrity": "sha512-xdR6tc+o1eH1EhG0dSZECD2NVGmdZE9Xobw0Fbw+K0HiiN4ZIxNbvbcsGRJjtX9cc/wRyudPKFw9n/uuRi/eYw==",
++      "cpu": [
++        "x64"
++      ],
+       "dev": true,
+       "license": "MIT",
+-      "dependencies": {
+-        "@nodelib/fs.scandir": "2.1.5",
+-        "fastq": "^1.6.0"
+-      },
+-      "engines": {
+-        "node": ">= 8"
+-      }
++      "optional": true,
++      "os": [
++        "win32"
++      ]
+     },
+-    "node_modules/@nolyfill/is-core-module": {
+-      "version": "1.0.39",
+-      "resolved": "https://registry.npmjs.org/@nolyfill/is-core-module/-/is-core-module-1.0.39.tgz",
+-      "integrity": "sha512-nn5ozdjYQpUCZlWGuxcJY/KpxkWQs4DcbMCmKojjyrYDEAGy4Ce19NN4v5MduafTwJlbKc99UA8YhSVqq9yPZA==",
++    "node_modules/@rollup/rollup-win32-x64-msvc": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/@rollup/rollup-win32-x64-msvc/-/rollup-win32-x64-msvc-4.69.1.tgz",
++      "integrity": "sha512-cD0egoYNA3Lx+HH+Eo76kr9aBvgd46fCKRU77BHIJCR2dMs01YD6HPpjUDiLc5ssdXhYQGEHt5PGn6oltVTL9Q==",
++      "cpu": [
++        "x64"
++      ],
+       "dev": true,
+       "license": "MIT",
+-      "engines": {
+-        "node": ">=12.4.0"
+-      }
+-    },
+-    "node_modules/@reduxjs/toolkit": {
+-      "version": "2.14.0",
+-      "resolved": "https://registry.npmjs.org/@reduxjs/toolkit/-/toolkit-2.14.0.tgz",
+-      "integrity": "sha512-m/PxMwRe0xLL6XUsAgy0YjInklHcfi9uMwFhJk+QINqjxqPvyc89T5cMjszA5bDmTE0gwGc7zr9LRO4gL+mhaw==",
+-      "license": "MIT",
+-      "dependencies": {
+-        "@standard-schema/spec": "^1.0.0",
+-        "@standard-schema/utils": "^0.3.0",
+-        "immer": "^11.2.9",
+-        "redux": "^5.0.1",
+-        "redux-thunk": "^3.1.0",
+-        "reselect": "^5.1.0"
+-      },
+-      "peerDependencies": {
+-        "@types/react": "*",
+-        "react": "^16.9.0 || ^17.0.0 || ^18 || ^19",
+-        "react-redux": "^7.2.1 || ^8.1.3 || ^9.0.0"
+-      },
+-      "peerDependenciesMeta": {
+-        "@types/react": {
+-          "optional": true
+-        },
+-        "react": {
+-          "optional": true
+-        },
+-        "react-redux": {
+-          "optional": true
+-        }
+-      }
++      "optional": true,
++      "os": [
++        "win32"
++      ]
+     },
+     "node_modules/@rtsao/scc": {
+       "version": "1.1.0",
+@@ -1706,9 +2453,6 @@
+         "arm64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1726,9 +2470,6 @@
+         "arm64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1746,9 +2487,6 @@
+         "x64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1766,9 +2504,6 @@
+         "x64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1866,6 +2601,17 @@
+         "tslib": "^2.4.0"
+       }
+     },
++    "node_modules/@types/chai": {
++      "version": "5.2.3",
++      "resolved": "https://registry.npmjs.org/@types/chai/-/chai-5.2.3.tgz",
++      "integrity": "sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@types/deep-eql": "*",
++        "assertion-error": "^2.0.1"
++      }
++    },
+     "node_modules/@types/d3-array": {
+       "version": "3.2.2",
+       "resolved": "https://registry.npmjs.org/@types/d3-array/-/d3-array-3.2.2.tgz",
+@@ -1929,10 +2675,17 @@
+       "integrity": "sha512-Ps3T8E8dZDam6fUyNiMkekK3XUsaUEik+idO9/YjPtfj2qruF8tFBXS7XhtE4iIXBLxhmLjP3SXpLhVf21I9Lw==",
+       "license": "MIT"
+     },
++    "node_modules/@types/deep-eql": {
++      "version": "4.0.2",
++      "resolved": "https://registry.npmjs.org/@types/deep-eql/-/deep-eql-4.0.2.tgz",
++      "integrity": "sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/@types/estree": {
+-      "version": "1.0.9",
+-      "resolved": "https://registry.npmjs.org/@types/estree/-/estree-1.0.9.tgz",
+-      "integrity": "sha512-GhdPgy1el4/ImP05X05Uw4cw2/M93BCUmnEvWZNStlCzEKME4Fkk+YpoA5OiHNQmoS7Cafb8Xa3Pya8m1Qrzeg==",
++      "version": "1.0.11",
++      "resolved": "https://registry.npmjs.org/@types/estree/-/estree-1.0.11.tgz",
++      "integrity": "sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==",
+       "dev": true,
+       "license": "MIT"
+     },
+@@ -2407,9 +3160,6 @@
+         "arm64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -2424,9 +3174,6 @@
+         "arm64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -2441,9 +3188,6 @@
+         "loong64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -2458,9 +3202,6 @@
+         "loong64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -2475,9 +3216,6 @@
+         "ppc64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -2492,9 +3230,6 @@
+         "riscv64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -2509,9 +3244,6 @@
+         "riscv64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -2526,9 +3258,6 @@
+         "s390x"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -2543,9 +3272,6 @@
+         "x64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -2560,9 +3286,6 @@
+         "x64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -2655,6 +3378,121 @@
+         "win32"
+       ]
+     },
++    "node_modules/@vitest/expect": {
++      "version": "3.2.7",
++      "resolved": "https://registry.npmjs.org/@vitest/expect/-/expect-3.2.7.tgz",
++      "integrity": "sha512-E8eBXaKibuvH2pSZErOjdVb5vF4PbKYcrnluBTYxEk1l/VhhwZg1kZQsdtjq+CsF5CFydf2Rdkz7jDHKSisi3w==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@types/chai": "^5.2.2",
++        "@vitest/spy": "3.2.7",
++        "@vitest/utils": "3.2.7",
++        "chai": "^5.2.0",
++        "tinyrainbow": "^2.0.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/vitest"
++      }
++    },
++    "node_modules/@vitest/mocker": {
++      "version": "3.2.7",
++      "resolved": "https://registry.npmjs.org/@vitest/mocker/-/mocker-3.2.7.tgz",
++      "integrity": "sha512-Trr0hYO9CM3Wj6ksWHRhK9IZpIY6wTMO5u/MqXurMxT57sWBaOPEtP3Oq60ihZuh5JsiagKfz95OcxdEP6dBrA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@vitest/spy": "3.2.7",
++        "estree-walker": "^3.0.3",
++        "magic-string": "^0.30.17"
++      },
++      "funding": {
++        "url": "https://opencollective.com/vitest"
++      },
++      "peerDependencies": {
++        "msw": "^2.4.9",
++        "vite": "^5.0.0 || ^6.0.0 || ^7.0.0-0"
++      },
++      "peerDependenciesMeta": {
++        "msw": {
++          "optional": true
++        },
++        "vite": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/@vitest/pretty-format": {
++      "version": "3.2.7",
++      "resolved": "https://registry.npmjs.org/@vitest/pretty-format/-/pretty-format-3.2.7.tgz",
++      "integrity": "sha512-KUHlwqVu0sRlhCdyPdQ/wBoTfRahjUky1MubOmYw9fWfIZy1gNoHpuaaQBPAaMaVYdQYHJLurzj8ECCj5OwTqA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "tinyrainbow": "^2.0.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/vitest"
++      }
++    },
++    "node_modules/@vitest/runner": {
++      "version": "3.2.7",
++      "resolved": "https://registry.npmjs.org/@vitest/runner/-/runner-3.2.7.tgz",
++      "integrity": "sha512-sB9y4ovltoQP+WaUPwmSxO9WIg9Ig694Di5PalVPsYHklAdE027mehpWF2SQSVq+k6sFgaivbTjTJwZLSHbedA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@vitest/utils": "3.2.7",
++        "pathe": "^2.0.3",
++        "strip-literal": "^3.0.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/vitest"
++      }
++    },
++    "node_modules/@vitest/snapshot": {
++      "version": "3.2.7",
++      "resolved": "https://registry.npmjs.org/@vitest/snapshot/-/snapshot-3.2.7.tgz",
++      "integrity": "sha512-7C+MwShwtBSI5Buwoyg3s/iY1eHL9PKAf+O1wVh/TdnjXUtkoL/9YQtre90i4MtNXM6edP1wJ2zOBpfCyhIS7g==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@vitest/pretty-format": "3.2.7",
++        "magic-string": "^0.30.17",
++        "pathe": "^2.0.3"
++      },
++      "funding": {
++        "url": "https://opencollective.com/vitest"
++      }
++    },
++    "node_modules/@vitest/spy": {
++      "version": "3.2.7",
++      "resolved": "https://registry.npmjs.org/@vitest/spy/-/spy-3.2.7.tgz",
++      "integrity": "sha512-Q2eQGI6d2L/hBtZ0qNuKcAGid68XK6cv1xsoaIma6PaJhHPoqcEJhYpXZ/5myCMqkNgtP6UKuBhbc0nHKnrkuQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "tinyspy": "^4.0.3"
++      },
++      "funding": {
++        "url": "https://opencollective.com/vitest"
++      }
++    },
++    "node_modules/@vitest/utils": {
++      "version": "3.2.7",
++      "resolved": "https://registry.npmjs.org/@vitest/utils/-/utils-3.2.7.tgz",
++      "integrity": "sha512-x6BDOd7dyo3PFLY3I9/HJ25X/6OurhGXk2/B9gOZNPF7XDVjeBK4k01lQE5uvDpbuheErh91qYuE1E2OEjK3Rw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@vitest/pretty-format": "3.2.7",
++        "loupe": "^3.1.4",
++        "tinyrainbow": "^2.0.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/vitest"
++      }
++    },
+     "node_modules/acorn": {
+       "version": "8.19.0",
+       "resolved": "https://registry.npmjs.org/acorn/-/acorn-8.19.0.tgz",
+@@ -2897,6 +3735,16 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
++    "node_modules/assertion-error": {
++      "version": "2.0.1",
++      "resolved": "https://registry.npmjs.org/assertion-error/-/assertion-error-2.0.1.tgz",
++      "integrity": "sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=12"
++      }
++    },
+     "node_modules/ast-types-flow": {
+       "version": "0.0.8",
+       "resolved": "https://registry.npmjs.org/ast-types-flow/-/ast-types-flow-0.0.8.tgz",
+@@ -3037,6 +3885,16 @@
+         "node": "^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7"
+       }
+     },
++    "node_modules/cac": {
++      "version": "6.7.14",
++      "resolved": "https://registry.npmjs.org/cac/-/cac-6.7.14.tgz",
++      "integrity": "sha512-b6Ilus+c3RrdDk+JhLKUAQfzzgLEPy6wcXqS7f/xe1EETvsDP6GORG7SFuOs6cID5YkqchW/LXZbX5bc8j7ZcQ==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=8"
++      }
++    },
+     "node_modules/call-bind": {
+       "version": "1.0.9",
+       "resolved": "https://registry.npmjs.org/call-bind/-/call-bind-1.0.9.tgz",
+@@ -3150,6 +4008,23 @@
+         "node": ">=0.8"
+       }
+     },
++    "node_modules/chai": {
++      "version": "5.3.3",
++      "resolved": "https://registry.npmjs.org/chai/-/chai-5.3.3.tgz",
++      "integrity": "sha512-4zNhdJD/iOjSH0A05ea+Ke6MU5mmpQcbQsSOkgdaUMJ9zTlDTD/GYlwohmIE2u0gaxHYiVHEn1Fw9mZ/ktJWgw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "assertion-error": "^2.0.1",
++        "check-error": "^2.1.1",
++        "deep-eql": "^5.0.1",
++        "loupe": "^3.1.0",
++        "pathval": "^2.0.0"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/chalk": {
+       "version": "4.1.2",
+       "resolved": "https://registry.npmjs.org/chalk/-/chalk-4.1.2.tgz",
+@@ -3167,6 +4042,16 @@
+         "url": "https://github.com/chalk/chalk?sponsor=1"
+       }
+     },
++    "node_modules/check-error": {
++      "version": "2.1.3",
++      "resolved": "https://registry.npmjs.org/check-error/-/check-error-2.1.3.tgz",
++      "integrity": "sha512-PAJdDJusoxnwm1VwW07VWwUN1sl7smmC3OKggvndJFadxxDRyFJBX/ggnu/KE4kQAB7a3Dp8f/YXC1FlUprWmA==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">= 16"
++      }
++    },
+     "node_modules/client-only": {
+       "version": "0.0.1",
+       "resolved": "https://registry.npmjs.org/client-only/-/client-only-0.0.1.tgz",
+@@ -3503,6 +4388,16 @@
+       "integrity": "sha512-qIMFpTMZmny+MMIitAB6D7iVPEorVw6YQRWkvarTkT4tBeSLLiHzcwj6q0MmYSFCiVpiqPJTJEYIrpcPzVEIvg==",
+       "license": "MIT"
+     },
++    "node_modules/deep-eql": {
++      "version": "5.0.2",
++      "resolved": "https://registry.npmjs.org/deep-eql/-/deep-eql-5.0.2.tgz",
++      "integrity": "sha512-h5k/5U50IJJFpzfL6nO9jaaumfjO/f2NjK/oYB2Djzm4p9L+3T9qWpZqZ2hAbLPuuYq9wrU08WQyBTL5GbPk5Q==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=6"
++      }
++    },
+     "node_modules/deep-is": {
+       "version": "0.1.4",
+       "resolved": "https://registry.npmjs.org/deep-is/-/deep-is-0.1.4.tgz",
+@@ -3758,6 +4653,13 @@
+         "node": ">= 0.4"
+       }
+     },
++    "node_modules/es-module-lexer": {
++      "version": "1.7.0",
++      "resolved": "https://registry.npmjs.org/es-module-lexer/-/es-module-lexer-1.7.0.tgz",
++      "integrity": "sha512-jEQoCwk8hyb2AZziIOLhDqpm5+2ww5uIE6lkO/6jcOCusfk6LhMHpXXfBLXTZ7Ydyt0j4VoUQv6uGNYbdW+kBA==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/es-object-atoms": {
+       "version": "1.1.2",
+       "resolved": "https://registry.npmjs.org/es-object-atoms/-/es-object-atoms-1.1.2.tgz",
+@@ -3833,6 +4735,48 @@
+         "tests/browser-compat"
+       ]
+     },
++    "node_modules/esbuild": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/esbuild/-/esbuild-0.28.2.tgz",
++      "integrity": "sha512-HKVLS8dvII+xoKW9kmqxbRKrnWEXfJJr/FZhhJmiqIB0e053QNYFqOBouTMO/k5sID4MvCiUCvv8b9M4h32wIA==",
++      "dev": true,
++      "hasInstallScript": true,
++      "license": "MIT",
++      "bin": {
++        "esbuild": "bin/esbuild"
++      },
++      "engines": {
++        "node": ">=18"
++      },
++      "optionalDependencies": {
++        "@esbuild/aix-ppc64": "0.28.2",
++        "@esbuild/android-arm": "0.28.2",
++        "@esbuild/android-arm64": "0.28.2",
++        "@esbuild/android-x64": "0.28.2",
++        "@esbuild/darwin-arm64": "0.28.2",
++        "@esbuild/darwin-x64": "0.28.2",
++        "@esbuild/freebsd-arm64": "0.28.2",
++        "@esbuild/freebsd-x64": "0.28.2",
++        "@esbuild/linux-arm": "0.28.2",
++        "@esbuild/linux-arm64": "0.28.2",
++        "@esbuild/linux-ia32": "0.28.2",
++        "@esbuild/linux-loong64": "0.28.2",
++        "@esbuild/linux-mips64el": "0.28.2",
++        "@esbuild/linux-ppc64": "0.28.2",
++        "@esbuild/linux-riscv64": "0.28.2",
++        "@esbuild/linux-s390x": "0.28.2",
++        "@esbuild/linux-x64": "0.28.2",
++        "@esbuild/netbsd-arm64": "0.28.2",
++        "@esbuild/netbsd-x64": "0.28.2",
++        "@esbuild/openbsd-arm64": "0.28.2",
++        "@esbuild/openbsd-x64": "0.28.2",
++        "@esbuild/openharmony-arm64": "0.28.2",
++        "@esbuild/sunos-x64": "0.28.2",
++        "@esbuild/win32-arm64": "0.28.2",
++        "@esbuild/win32-ia32": "0.28.2",
++        "@esbuild/win32-x64": "0.28.2"
++      }
++    },
+     "node_modules/escalade": {
+       "version": "3.2.0",
+       "resolved": "https://registry.npmjs.org/escalade/-/escalade-3.2.0.tgz",
+@@ -4253,6 +5197,16 @@
+         "node": ">=4.0"
+       }
+     },
++    "node_modules/estree-walker": {
++      "version": "3.0.3",
++      "resolved": "https://registry.npmjs.org/estree-walker/-/estree-walker-3.0.3.tgz",
++      "integrity": "sha512-7RUKfXgSMMkzt6ZuXmqapOurLGPPfgj6l9uRZ7lRGolvk0y2yocc35LdcxKC5PQZdn2DMqioAQ2NoWcrTKmm6g==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@types/estree": "^1.0.0"
++      }
++    },
+     "node_modules/esutils": {
+       "version": "2.0.3",
+       "resolved": "https://registry.npmjs.org/esutils/-/esutils-2.0.3.tgz",
+@@ -4269,6 +5223,16 @@
+       "integrity": "sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw==",
+       "license": "MIT"
+     },
++    "node_modules/expect-type": {
++      "version": "1.4.0",
++      "resolved": "https://registry.npmjs.org/expect-type/-/expect-type-1.4.0.tgz",
++      "integrity": "sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==",
++      "dev": true,
++      "license": "Apache-2.0",
++      "engines": {
++        "node": ">=12.0.0"
++      }
++    },
+     "node_modules/fast-deep-equal": {
+       "version": "3.1.3",
+       "resolved": "https://registry.npmjs.org/fast-deep-equal/-/fast-deep-equal-3.1.3.tgz",
+@@ -4442,6 +5406,21 @@
+         "node": ">=0.8"
+       }
+     },
++    "node_modules/fsevents": {
++      "version": "2.3.3",
++      "resolved": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.3.tgz",
++      "integrity": "sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==",
++      "dev": true,
++      "hasInstallScript": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": "^8.16.0 || ^10.6.0 || >=11.0.0"
++      }
++    },
+     "node_modules/function-bind": {
+       "version": "1.1.2",
+       "resolved": "https://registry.npmjs.org/function-bind/-/function-bind-1.1.2.tgz",
+@@ -5620,9 +6599,6 @@
+         "arm64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MPL-2.0",
+       "optional": true,
+       "os": [
+@@ -5644,9 +6620,6 @@
+         "arm64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MPL-2.0",
+       "optional": true,
+       "os": [
+@@ -5668,9 +6641,6 @@
+         "x64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MPL-2.0",
+       "optional": true,
+       "os": [
+@@ -5692,9 +6662,6 @@
+         "x64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MPL-2.0",
+       "optional": true,
+       "os": [
+@@ -5786,6 +6753,13 @@
+         "loose-envify": "cli.js"
+       }
+     },
++    "node_modules/loupe": {
++      "version": "3.2.1",
++      "resolved": "https://registry.npmjs.org/loupe/-/loupe-3.2.1.tgz",
++      "integrity": "sha512-CdzqowRJCeLU72bHvWqwRBBlLcMEtIvGrlvef74kMnV2AolS9Y8xUv1I0U/MNAWMhBlKIoyuEgoJ0t/bbwHbLQ==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/lru-cache": {
+       "version": "5.1.1",
+       "resolved": "https://registry.npmjs.org/lru-cache/-/lru-cache-5.1.1.tgz",
+@@ -6257,6 +7231,23 @@
+       "dev": true,
+       "license": "MIT"
+     },
++    "node_modules/pathe": {
++      "version": "2.0.3",
++      "resolved": "https://registry.npmjs.org/pathe/-/pathe-2.0.3.tgz",
++      "integrity": "sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==",
++      "dev": true,
++      "license": "MIT"
++    },
++    "node_modules/pathval": {
++      "version": "2.0.1",
++      "resolved": "https://registry.npmjs.org/pathval/-/pathval-2.0.1.tgz",
++      "integrity": "sha512-//nshmD55c46FuFw26xV/xFAaB5HF9Xdap7HJBBnrKdAd6/GxDBaNA1870O79+9ueg61cZLSVc+OaFlfmObYVQ==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">= 14.16"
++      }
++    },
+     "node_modules/performance-now": {
+       "version": "2.1.0",
+       "resolved": "https://registry.npmjs.org/performance-now/-/performance-now-2.1.0.tgz",
+@@ -6628,6 +7619,52 @@
+         "node": ">= 0.8.15"
+       }
+     },
++    "node_modules/rollup": {
++      "version": "4.69.1",
++      "resolved": "https://registry.npmjs.org/rollup/-/rollup-4.69.1.tgz",
++      "integrity": "sha512-vWe2JWir6FmmYA78Af6xZABpkYGvuKcgy6gZuOxa7PXNayPQ/lJqkqUgeiZelX8q2Djgu5XKP0qk77y0WXn2JQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@types/estree": "^1.0.10"
++      },
++      "bin": {
++        "rollup": "dist/bin/rollup"
++      },
++      "engines": {
++        "node": ">=18.0.0",
++        "npm": ">=8.0.0"
++      },
++      "optionalDependencies": {
++        "@rollup/rollup-android-arm-eabi": "4.69.1",
++        "@rollup/rollup-android-arm64": "4.69.1",
++        "@rollup/rollup-android-x64": "4.69.1",
++        "@rollup/rollup-darwin-arm64": "4.69.1",
++        "@rollup/rollup-darwin-x64": "4.69.1",
++        "@rollup/rollup-freebsd-arm64": "4.69.1",
++        "@rollup/rollup-freebsd-x64": "4.69.1",
++        "@rollup/rollup-linux-arm-gnueabihf": "4.69.1",
++        "@rollup/rollup-linux-arm-musleabihf": "4.69.1",
++        "@rollup/rollup-linux-arm64-gnu": "4.69.1",
++        "@rollup/rollup-linux-arm64-musl": "4.69.1",
++        "@rollup/rollup-linux-loong64-gnu": "4.69.1",
++        "@rollup/rollup-linux-loong64-musl": "4.69.1",
++        "@rollup/rollup-linux-ppc64-gnu": "4.69.1",
++        "@rollup/rollup-linux-ppc64-musl": "4.69.1",
++        "@rollup/rollup-linux-riscv64-gnu": "4.69.1",
++        "@rollup/rollup-linux-riscv64-musl": "4.69.1",
++        "@rollup/rollup-linux-s390x-gnu": "4.69.1",
++        "@rollup/rollup-linux-x64-gnu": "4.69.1",
++        "@rollup/rollup-linux-x64-musl": "4.69.1",
++        "@rollup/rollup-openbsd-x64": "4.69.1",
++        "@rollup/rollup-openharmony-arm64": "4.69.1",
++        "@rollup/rollup-win32-arm64-msvc": "4.69.1",
++        "@rollup/rollup-win32-ia32-msvc": "4.69.1",
++        "@rollup/rollup-win32-x64-gnu": "4.69.1",
++        "@rollup/rollup-win32-x64-msvc": "4.69.1",
++        "fsevents": "~2.3.2"
++      }
++    },
+     "node_modules/run-parallel": {
+       "version": "1.2.0",
+       "resolved": "https://registry.npmjs.org/run-parallel/-/run-parallel-1.2.0.tgz",
+@@ -6940,6 +7977,13 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
++    "node_modules/siginfo": {
++      "version": "2.0.0",
++      "resolved": "https://registry.npmjs.org/siginfo/-/siginfo-2.0.0.tgz",
++      "integrity": "sha512-ybx0WO1/8bSBLEWXZvEd7gMW3Sn3JFlW3TvX1nREbDLRNQNaeNN8WK0meBwPdAaOI7TtRRRJn/Es1zhrrCHu7g==",
++      "dev": true,
++      "license": "ISC"
++    },
+     "node_modules/source-map-js": {
+       "version": "1.2.2",
+       "resolved": "https://registry.npmjs.org/source-map-js/-/source-map-js-1.2.2.tgz",
+@@ -6968,6 +8012,13 @@
+       "dev": true,
+       "license": "MIT"
+     },
++    "node_modules/stackback": {
++      "version": "0.0.2",
++      "resolved": "https://registry.npmjs.org/stackback/-/stackback-0.0.2.tgz",
++      "integrity": "sha512-1XMJE5fQo1jGH6Y/7ebnwPOBEkIEnT4QF32d5R1+VXdXveM0IBMJt8zfaxX1P3QhVwrYe+576+jkANtSS2mBbw==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/stackblur-canvas": {
+       "version": "2.7.0",
+       "resolved": "https://registry.npmjs.org/stackblur-canvas/-/stackblur-canvas-2.7.0.tgz",
+@@ -6988,6 +8039,13 @@
+         "fast-sha256": "^1.3.0"
+       }
+     },
++    "node_modules/std-env": {
++      "version": "3.10.0",
++      "resolved": "https://registry.npmjs.org/std-env/-/std-env-3.10.0.tgz",
++      "integrity": "sha512-5GS12FdOZNliM5mAOxFRg7Ir0pWz8MdpYm6AY6VPkGpbA7ZzmbzNcBJQ0GPvvyWgcY7QAhCgf9Uy89I03faLkg==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/stop-iteration-iterator": {
+       "version": "1.1.0",
+       "resolved": "https://registry.npmjs.org/stop-iteration-iterator/-/stop-iteration-iterator-1.1.0.tgz",
+@@ -7139,6 +8197,26 @@
+         "url": "https://github.com/sponsors/sindresorhus"
+       }
+     },
++    "node_modules/strip-literal": {
++      "version": "3.1.0",
++      "resolved": "https://registry.npmjs.org/strip-literal/-/strip-literal-3.1.0.tgz",
++      "integrity": "sha512-8r3mkIM/2+PpjHoOtiAW8Rg3jJLHaV7xPwG+YRGrv6FP0wwk/toTpATxWYOW0BKdWwl82VT2tFYi5DlROa0Mxg==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "js-tokens": "^9.0.1"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/antfu"
++      }
++    },
++    "node_modules/strip-literal/node_modules/js-tokens": {
++      "version": "9.0.1",
++      "resolved": "https://registry.npmjs.org/js-tokens/-/js-tokens-9.0.1.tgz",
++      "integrity": "sha512-mxa9E9ITFOt0ban3j6L5MpjwegGz6lBQmM1IJkWeBZGcMxto50+eWdjC/52xDbS2vy0k7vIMK0Fe2wfL9OQSpQ==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/stripe": {
+       "version": "23.1.0",
+       "resolved": "https://registry.npmjs.org/stripe/-/stripe-23.1.0.tgz",
+@@ -7252,6 +8330,20 @@
+       "integrity": "sha512-+FbBPE1o9QAYvviau/qC5SE3caw21q3xkvWKBtja5vgqOWIHHJ3ioaq1VPfn/Szqctz2bU/oYeKd9/z5BL+PVg==",
+       "license": "MIT"
+     },
++    "node_modules/tinybench": {
++      "version": "2.9.0",
++      "resolved": "https://registry.npmjs.org/tinybench/-/tinybench-2.9.0.tgz",
++      "integrity": "sha512-0+DUvqWMValLmha6lr4kD8iAMK1HzV0/aKnCtWb9v9641TnP/MFb7Pc2bxoxQjTXAErryXVgUOfv2YqNllqGeg==",
++      "dev": true,
++      "license": "MIT"
++    },
++    "node_modules/tinyexec": {
++      "version": "0.3.2",
++      "resolved": "https://registry.npmjs.org/tinyexec/-/tinyexec-0.3.2.tgz",
++      "integrity": "sha512-KQQR9yN7R5+OSwaK0XQoj22pwHoTlgYqmUscPYoknOoWCWfj/5/ABTMRi69FrKU5ffPVh5QcFikpWJI/P1ocHA==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/tinyglobby": {
+       "version": "0.2.17",
+       "resolved": "https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz",
+@@ -7300,6 +8392,36 @@
+         "url": "https://github.com/sponsors/jonschlinkert"
+       }
+     },
++    "node_modules/tinypool": {
++      "version": "1.1.1",
++      "resolved": "https://registry.npmjs.org/tinypool/-/tinypool-1.1.1.tgz",
++      "integrity": "sha512-Zba82s87IFq9A9XmjiX5uZA/ARWDrB03OHlq+Vw1fSdt0I+4/Kutwy8BP4Y/y/aORMo61FQ0vIb5j44vSo5Pkg==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": "^18.0.0 || >=20.0.0"
++      }
++    },
++    "node_modules/tinyrainbow": {
++      "version": "2.0.0",
++      "resolved": "https://registry.npmjs.org/tinyrainbow/-/tinyrainbow-2.0.0.tgz",
++      "integrity": "sha512-op4nsTR47R6p0vMUUoYl/a+ljLFVtlfaXkLQmqfLR1qHma1h/ysYk4hEXZ880bf2CYgTskvTa/e196Vd5dDQXw==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=14.0.0"
++      }
++    },
++    "node_modules/tinyspy": {
++      "version": "4.0.6",
++      "resolved": "https://registry.npmjs.org/tinyspy/-/tinyspy-4.0.6.tgz",
++      "integrity": "sha512-u8KszXvGfU68hVcZpRHKG28T0krMuv2G5nDhiHaMLen/gIuFEgIJhaJuO69qjnXg5paSrbPMFfx3brNuN8eVSg==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=14.0.0"
++      }
++    },
+     "node_modules/to-regex-range": {
+       "version": "5.0.1",
+       "resolved": "https://registry.npmjs.org/to-regex-range/-/to-regex-range-5.0.1.tgz",
+@@ -7632,6 +8754,221 @@
+         "d3-timer": "^3.0.1"
+       }
+     },
++    "node_modules/vite": {
++      "version": "7.3.8",
++      "resolved": "https://registry.npmjs.org/vite/-/vite-7.3.8.tgz",
++      "integrity": "sha512-3tTi78MAKhVk9h+YZVXMQ8POmneJuE97QUPAWtJghHzhH7BAyiqQOC2KZh1DWOsu/USB2cRXhznPByaabvYXfw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "esbuild": "^0.27.0 || ^0.28.0",
++        "fdir": "^6.5.0",
++        "picomatch": "^4.0.3",
++        "postcss": "^8.5.6",
++        "rollup": "^4.43.0",
++        "tinyglobby": "^0.2.15"
++      },
++      "bin": {
++        "vite": "bin/vite.js"
++      },
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      },
++      "funding": {
++        "url": "https://github.com/vitejs/vite?sponsor=1"
++      },
++      "optionalDependencies": {
++        "fsevents": "~2.3.3"
++      },
++      "peerDependencies": {
++        "@types/node": "^20.19.0 || >=22.12.0",
++        "jiti": ">=1.21.0",
++        "less": "^4.0.0",
++        "lightningcss": "^1.21.0",
++        "sass": "^1.70.0",
++        "sass-embedded": "^1.70.0",
++        "stylus": ">=0.54.8",
++        "sugarss": "^5.0.0",
++        "terser": "^5.16.0",
++        "tsx": "^4.8.1",
++        "yaml": "^2.4.2"
++      },
++      "peerDependenciesMeta": {
++        "@types/node": {
++          "optional": true
++        },
++        "jiti": {
++          "optional": true
++        },
++        "less": {
++          "optional": true
++        },
++        "lightningcss": {
++          "optional": true
++        },
++        "sass": {
++          "optional": true
++        },
++        "sass-embedded": {
++          "optional": true
++        },
++        "stylus": {
++          "optional": true
++        },
++        "sugarss": {
++          "optional": true
++        },
++        "terser": {
++          "optional": true
++        },
++        "tsx": {
++          "optional": true
++        },
++        "yaml": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/vite-node": {
++      "version": "3.2.4",
++      "resolved": "https://registry.npmjs.org/vite-node/-/vite-node-3.2.4.tgz",
++      "integrity": "sha512-EbKSKh+bh1E1IFxeO0pg1n4dvoOTt0UDiXMd/qn++r98+jPO1xtJilvXldeuQ8giIB5IkpjCgMleHMNEsGH6pg==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "cac": "^6.7.14",
++        "debug": "^4.4.1",
++        "es-module-lexer": "^1.7.0",
++        "pathe": "^2.0.3",
++        "vite": "^5.0.0 || ^6.0.0 || ^7.0.0-0"
++      },
++      "bin": {
++        "vite-node": "vite-node.mjs"
++      },
++      "engines": {
++        "node": "^18.0.0 || ^20.0.0 || >=22.0.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/vitest"
++      }
++    },
++    "node_modules/vite/node_modules/fdir": {
++      "version": "6.5.0",
++      "resolved": "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz",
++      "integrity": "sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=12.0.0"
++      },
++      "peerDependencies": {
++        "picomatch": "^3 || ^4"
++      },
++      "peerDependenciesMeta": {
++        "picomatch": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/vite/node_modules/picomatch": {
++      "version": "4.0.7",
++      "resolved": "https://registry.npmjs.org/picomatch/-/picomatch-4.0.7.tgz",
++      "integrity": "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=12"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/jonschlinkert"
++      }
++    },
++    "node_modules/vitest": {
++      "version": "3.2.7",
++      "resolved": "https://registry.npmjs.org/vitest/-/vitest-3.2.7.tgz",
++      "integrity": "sha512-KrxIJ62Fd89gfysR4WotlgZABiz2dqFPgqGzX7s+CwsqLFomRH7777ZcrOD6+WVAh7khPQP41A+BKbpcJFrdEg==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@types/chai": "^5.2.2",
++        "@vitest/expect": "3.2.7",
++        "@vitest/mocker": "3.2.7",
++        "@vitest/pretty-format": "^3.2.7",
++        "@vitest/runner": "3.2.7",
++        "@vitest/snapshot": "3.2.7",
++        "@vitest/spy": "3.2.7",
++        "@vitest/utils": "3.2.7",
++        "chai": "^5.2.0",
++        "debug": "^4.4.1",
++        "expect-type": "^1.2.1",
++        "magic-string": "^0.30.17",
++        "pathe": "^2.0.3",
++        "picomatch": "^4.0.2",
++        "std-env": "^3.9.0",
++        "tinybench": "^2.9.0",
++        "tinyexec": "^0.3.2",
++        "tinyglobby": "^0.2.14",
++        "tinypool": "^1.1.1",
++        "tinyrainbow": "^2.0.0",
++        "vite": "^5.0.0 || ^6.0.0 || ^7.0.0-0",
++        "vite-node": "3.2.4",
++        "why-is-node-running": "^2.3.0"
++      },
++      "bin": {
++        "vitest": "vitest.mjs"
++      },
++      "engines": {
++        "node": "^18.0.0 || ^20.0.0 || >=22.0.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/vitest"
++      },
++      "peerDependencies": {
++        "@edge-runtime/vm": "*",
++        "@types/debug": "^4.1.12",
++        "@types/node": "^18.0.0 || ^20.0.0 || >=22.0.0",
++        "@vitest/browser": "3.2.7",
++        "@vitest/ui": "3.2.7",
++        "happy-dom": "*",
++        "jsdom": "*"
++      },
++      "peerDependenciesMeta": {
++        "@edge-runtime/vm": {
++          "optional": true
++        },
++        "@types/debug": {
++          "optional": true
++        },
++        "@types/node": {
++          "optional": true
++        },
++        "@vitest/browser": {
++          "optional": true
++        },
++        "@vitest/ui": {
++          "optional": true
++        },
++        "happy-dom": {
++          "optional": true
++        },
++        "jsdom": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/vitest/node_modules/picomatch": {
++      "version": "4.0.7",
++      "resolved": "https://registry.npmjs.org/picomatch/-/picomatch-4.0.7.tgz",
++      "integrity": "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=12"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/jonschlinkert"
++      }
++    },
+     "node_modules/which": {
+       "version": "2.0.2",
+       "resolved": "https://registry.npmjs.org/which/-/which-2.0.2.tgz",
+@@ -7737,6 +9074,23 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
++    "node_modules/why-is-node-running": {
++      "version": "2.3.0",
++      "resolved": "https://registry.npmjs.org/why-is-node-running/-/why-is-node-running-2.3.0.tgz",
++      "integrity": "sha512-hUrmaWBdVDcxvYqnyh09zunKzROWjbZTiNy8dBEjkS7ehEDQibXJ7XvlmtbwuTclUiIyN+CyXQD4Vmko8fNm8w==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "siginfo": "^2.0.0",
++        "stackback": "0.0.2"
++      },
++      "bin": {
++        "why-is-node-running": "cli.js"
++      },
++      "engines": {
++        "node": ">=8"
++      }
++    },
+     "node_modules/wmf": {
+       "version": "1.0.2",
+       "resolved": "https://registry.npmjs.org/wmf/-/wmf-1.0.2.tgz",
+diff --git a/package.json b/package.json
+index a6deb57..dfbe15a 100644
+--- a/package.json
++++ b/package.json
+@@ -6,7 +6,10 @@
+     "dev": "next dev",
+     "build": "next build",
+     "start": "next start",
+-    "lint": "eslint"
++    "lint": "eslint",
++    "test": "vitest run",
++    "test:watch": "vitest",
++    "typecheck": "tsc --noEmit"
+   },
+   "dependencies": {
+     "@stripe/stripe-js": "^10.2.1",
+@@ -31,6 +34,7 @@
+     "eslint": "^9",
+     "eslint-config-next": "16.4.3",
+     "tailwindcss": "^4",
+-    "typescript": "^5"
++    "typescript": "^5",
++    "vitest": "^3.2.7"
+   }
+ }
+diff --git a/src/app/depenses/page.tsx b/src/app/depenses/page.tsx
+index 78f01d8..58bf39b 100644
+--- a/src/app/depenses/page.tsx
++++ b/src/app/depenses/page.tsx
+@@ -132,9 +132,12 @@ function afficherDate(valeur: string) {
+ 
+ function normaliserCategorie(valeur: unknown): CategorieDepense {
+   const categorie = String(valeur || "").trim();
+-  return CATEGORIES.includes(categorie as CategorieDepense)
+-    ? (categorie as CategorieDepense)
+-    : "Autre";
++  if (CATEGORIES.includes(categorie as CategorieDepense)) {
++    return categorie as CategorieDepense;
++  }
++  // L'API enregistre « Main-d'oeuvre » (ASCII) ; l'interface affiche « Main-d’œuvre ».
++  if (/^main-d['’]?(oeuvre|œuvre)$/i.test(categorie)) return "Main-d’œuvre";
++  return "Autre";
+ }
+ 
+ function normaliserDepense(valeur: Depense): Depense {
+diff --git a/src/lib/api/context.test.ts b/src/lib/api/context.test.ts
+new file mode 100644
+index 0000000..57b0f85
+--- /dev/null
++++ b/src/lib/api/context.test.ts
+@@ -0,0 +1,35 @@
++import { describe, expect, it } from "vitest";
++import { isUuid, optionalText } from "./context";
++
++describe("isUuid", () => {
++  it("accepte un UUID, en minuscules comme en majuscules", () => {
++    expect(isUuid("123e4567-e89b-12d3-a456-426614174000")).toBe(true);
++    expect(isUuid("123E4567-E89B-12D3-A456-426614174000")).toBe(true);
++  });
++
++  it.each([
++    "", "abc", "123e4567e89b12d3a456426614174000",
++    "123e4567-e89b-12d3-a456-42661417400", "123e4567-e89b-12d3-a456-4266141740000",
++    "123e4567-e89b-12d3-a456-42661417400g", " 123e4567-e89b-12d3-a456-426614174000",
++    null, undefined, 42, {},
++  ])("refuse %j", (valeur) => {
++    expect(isUuid(valeur)).toBe(false);
++  });
++});
++
++describe("optionalText", () => {
++  it("renvoie undefined si la valeur est absente ou du mauvais type", () => {
++    expect(optionalText(undefined)).toBeUndefined();
++    expect(optionalText(42)).toBeUndefined();
++  });
++
++  it("renvoie null pour null ou une chaîne vide", () => {
++    expect(optionalText(null)).toBeNull();
++    expect(optionalText("   ")).toBeNull();
++  });
++
++  it("nettoie et tronque", () => {
++    expect(optionalText("  salut  ")).toBe("salut");
++    expect(optionalText("abcdef", 3)).toBe("abc");
++  });
++});
+diff --git a/src/lib/api/depenses.test.ts b/src/lib/api/depenses.test.ts
+new file mode 100644
+index 0000000..2a454b3
+--- /dev/null
++++ b/src/lib/api/depenses.test.ts
+@@ -0,0 +1,19 @@
++import { describe, expect, it } from "vitest";
++import { CATEGORIES_DEPENSE, normaliserCategorieDepense } from "./depenses";
++
++describe("normaliserCategorieDepense", () => {
++  it("accepte toutes les catégories de l'API", () => {
++    for (const c of CATEGORIES_DEPENSE) expect(normaliserCategorieDepense(c)).toBe(c);
++  });
++
++  // Régression : l'interface envoie « Main-d’œuvre », la base attend « Main-d'oeuvre ».
++  it("accepte la graphie typographique envoyée par l'interface", () => {
++    expect(normaliserCategorieDepense("Main-d’œuvre")).toBe("Main-d'oeuvre");
++    expect(normaliserCategorieDepense("Main-d'œuvre")).toBe("Main-d'oeuvre");
++    expect(normaliserCategorieDepense("  Main-d’oeuvre ")).toBe("Main-d'oeuvre");
++  });
++
++  it.each(["", "Inconnue", "main-d'oeuvre", null, undefined, 42])("refuse %j", (v) => {
++    expect(normaliserCategorieDepense(v)).toBeNull();
++  });
++});
+diff --git a/src/lib/api/depenses.ts b/src/lib/api/depenses.ts
+index e423b61..20bc16a 100644
+--- a/src/lib/api/depenses.ts
++++ b/src/lib/api/depenses.ts
+@@ -9,6 +9,20 @@ export const CATEGORIES_DEPENSE = [
+   "Autre",
+ ] as const;
+ 
++/**
++ * Ramène une catégorie à sa forme enregistrée en base.
++ * L'interface affiche « Main-d’œuvre » (apostrophe typographique, œ) alors que la
++ * base et l'API utilisent « Main-d'oeuvre » : les deux graphies sont acceptées.
++ * Retourne null si la catégorie est inconnue.
++ */
++export function normaliserCategorieDepense(valeur: unknown): (typeof CATEGORIES_DEPENSE)[number] | null {
++  if (typeof valeur !== "string") return null;
++  const propre = valeur.trim().replace(/[’‘]/g, "'").replace(/œ/gi, "oe");
++  return (CATEGORIES_DEPENSE as readonly string[]).includes(propre)
++    ? (propre as (typeof CATEGORIES_DEPENSE)[number])
++    : null;
++}
++
+ export const TAUX_TVA_AUTORISES = [0, 5.5, 10, 20] as const;
+ 
+ // Pas de jointure ici : on récupère les noms de chantiers séparément
+@@ -131,13 +145,11 @@ export function parseDepenseBody(
+     return { error: "La date de la dépense est obligatoire." };
+   }
+ 
+-  const categorie =
+-    body.categorie === undefined ? "Autre" : body.categorie;
++  const categorie = normaliserCategorieDepense(
++    body.categorie === undefined ? "Autre" : body.categorie,
++  );
+ 
+-  if (
+-    typeof categorie !== "string" ||
+-    !(CATEGORIES_DEPENSE as readonly string[]).includes(categorie)
+-  ) {
++  if (categorie === null) {
+     return { error: "Catégorie invalide." };
+   }
+ 
+diff --git a/src/lib/api/documents.test.ts b/src/lib/api/documents.test.ts
+new file mode 100644
+index 0000000..bd7a048
+--- /dev/null
++++ b/src/lib/api/documents.test.ts
+@@ -0,0 +1,91 @@
++import { describe, expect, it } from "vitest";
++import { messageRpc, parseLignes } from "./documents";
++
++const ligne = { designation: "Mur en parpaing", quantite: 10, prixUnitaire: 100, tauxTVA: 20 };
++
++describe("parseLignes", () => {
++  it("accepte une ligne valide et numérote les lignes", () => {
++    const r = parseLignes([ligne, { ...ligne, designation: "Enduit" }]);
++    expect(r).toEqual({
++      lignes: [
++        { id: 1, designation: "Mur en parpaing", quantite: 10, prixUnitaire: 100, tauxTVA: 20 },
++        { id: 2, designation: "Enduit", quantite: 10, prixUnitaire: 100, tauxTVA: 20 },
++      ],
++    });
++  });
++
++  it("applique 20 % de TVA par défaut", () => {
++    const r = parseLignes([{ designation: "x", quantite: 1, prixUnitaire: 5 }]);
++    expect(r).toMatchObject({ lignes: [{ tauxTVA: 20 }] });
++  });
++
++  it("nettoie la désignation", () => {
++    const r = parseLignes([{ ...ligne, designation: "   Carrelage  " }]);
++    expect(r).toMatchObject({ lignes: [{ designation: "Carrelage" }] });
++  });
++
++  it("accepte un prix unitaire à 0 (prestation offerte)", () => {
++    expect(parseLignes([{ ...ligne, prixUnitaire: 0 }])).toHaveProperty("lignes");
++  });
++
++  it.each([0, 5.5, 10, 20])("accepte le taux de TVA %s %%", (taux) => {
++    expect(parseLignes([{ ...ligne, tauxTVA: taux }])).toHaveProperty("lignes");
++  });
++
++  it.each([[7], [19.6], [-5], [21]])("refuse le taux de TVA %s %%", (taux) => {
++    expect(parseLignes([{ ...ligne, tauxTVA: taux }])).toHaveProperty("error");
++  });
++
++  it.each([
++    ["non-tableau", "abc"],
++    ["tableau vide", []],
++    ["null", null],
++  ])("refuse %s", (_nom, valeur) => {
++    expect(parseLignes(valeur)).toHaveProperty("error");
++  });
++
++  it("refuse plus de 100 lignes", () => {
++    expect(parseLignes(Array.from({ length: 101 }, () => ligne))).toHaveProperty("error");
++    expect(parseLignes(Array.from({ length: 100 }, () => ligne))).toHaveProperty("lignes");
++  });
++
++  it.each([
++    ["désignation vide", { ...ligne, designation: "  " }],
++    ["désignation trop longue", { ...ligne, designation: "a".repeat(301) }],
++    ["quantité nulle", { ...ligne, quantite: 0 }],
++    ["quantité négative", { ...ligne, quantite: -1 }],
++    ["quantité NaN", { ...ligne, quantite: "abc" }],
++    ["quantité énorme", { ...ligne, quantite: 1_000_001 }],
++    ["prix négatif", { ...ligne, prixUnitaire: -0.01 }],
++    ["prix Infinity", { ...ligne, prixUnitaire: Infinity }],
++    ["ligne null", null],
++    ["ligne non-objet", 42],
++  ])("refuse une ligne invalide : %s", (_nom, brut) => {
++    expect(parseLignes([brut])).toHaveProperty("error");
++  });
++
++  it("indique le numéro de la ligne fautive", () => {
++    const r = parseLignes([ligne, { ...ligne, quantite: 0 }]);
++    expect(r).toEqual({ error: expect.stringContaining("Ligne 2") });
++  });
++
++  it("convertit les nombres reçus en texte", () => {
++    const r = parseLignes([{ ...ligne, quantite: "3", prixUnitaire: "12.5" }]);
++    expect(r).toMatchObject({ lignes: [{ quantite: 3, prixUnitaire: 12.5 }] });
++  });
++});
++
++describe("messageRpc", () => {
++  it("affiche les messages métier levés par la base (P0001)", () => {
++    expect(messageRpc({ code: "P0001", message: "Stock insuffisant." }, "Erreur")).toBe(
++      "Stock insuffisant.",
++    );
++  });
++
++  it("masque les erreurs techniques", () => {
++    expect(messageRpc({ code: "42501", message: "permission denied for table x" }, "Erreur")).toBe(
++      "Erreur",
++    );
++    expect(messageRpc({}, "Erreur")).toBe("Erreur");
++  });
++});
+diff --git a/src/lib/api/limites.test.ts b/src/lib/api/limites.test.ts
+new file mode 100644
+index 0000000..3e3600f
+--- /dev/null
++++ b/src/lib/api/limites.test.ts
+@@ -0,0 +1,63 @@
++import { describe, expect, it } from "vitest";
++import { verifierLimite } from "./limites";
++
++type Org = { plan?: string; essai_termine_le?: string | null } | null;
++
++/** Faux client Supabase : renvoie l'organisation puis le nombre d'enregistrements. */
++function fauxSupabase(org: Org, count: number | null, erreurCount = false) {
++  return {
++    from(table: string) {
++      if (table === "organizations") {
++        return { select: () => ({ eq: () => ({ single: async () => ({ data: org }) }) }) };
++      }
++      return {
++        select: () => ({
++          eq: async () => ({ count, error: erreurCount ? { message: "boom" } : null }),
++        }),
++      };
++    },
++  } as never;
++}
++
++const demain = () => new Date(Date.now() + 86_400_000).toISOString();
++const hier = () => new Date(Date.now() - 86_400_000).toISOString();
++
++describe("verifierLimite", () => {
++  it("autorise sous la limite du plan gratuit", async () => {
++    expect(await verifierLimite(fauxSupabase({ plan: "gratuit" }, 4), "org", "clients")).toBeNull();
++  });
++
++  it("bloque (403) à la limite du plan gratuit", async () => {
++    const r = await verifierLimite(fauxSupabase({ plan: "gratuit" }, 5), "org", "clients");
++    expect(r?.status).toBe(403);
++  });
++
++  it("applique les limites Pro pendant l'essai d'un compte gratuit", async () => {
++    const org = { plan: "gratuit", essai_termine_le: demain() };
++    expect(await verifierLimite(fauxSupabase(org, 50), "org", "clients")).toBeNull();
++  });
++
++  it("revient aux limites gratuites une fois l'essai terminé", async () => {
++    const org = { plan: "gratuit", essai_termine_le: hier() };
++    expect((await verifierLimite(fauxSupabase(org, 5), "org", "clients"))?.status).toBe(403);
++  });
++
++  it("ne limite jamais le plan business", async () => {
++    expect(await verifierLimite(fauxSupabase({ plan: "business" }, 99_999), "org", "devis")).toBeNull();
++  });
++
++  it("considère un plan inconnu ou absent comme gratuit", async () => {
++    expect((await verifierLimite(fauxSupabase(null, 3), "org", "chantiers"))?.status).toBe(403);
++  });
++
++  it.each([
++    ["clients", 5], ["chantiers", 3], ["devis", 10], ["factures", 10], ["organization_members", 1],
++  ] as const)("limite gratuite de %s = %i", async (table, limite) => {
++    expect(await verifierLimite(fauxSupabase({ plan: "gratuit" }, limite - 1), "org", table)).toBeNull();
++    expect((await verifierLimite(fauxSupabase({ plan: "gratuit" }, limite), "org", table))?.status).toBe(403);
++  });
++
++  it("ne bloque pas si le comptage échoue (échec ouvert)", async () => {
++    expect(await verifierLimite(fauxSupabase({ plan: "gratuit" }, null, true), "org", "clients")).toBeNull();
++  });
++});
+diff --git a/src/lib/fec.test.ts b/src/lib/fec.test.ts
+new file mode 100644
+index 0000000..abd14d9
+--- /dev/null
++++ b/src/lib/fec.test.ts
+@@ -0,0 +1,197 @@
++import { describe, expect, it } from "vitest";
++import { genererFEC, nomFichierFEC } from "./fec";
++
++type Facture = Parameters<typeof genererFEC>[0]["factures"][number];
++
++const facture = (over: Partial<Facture> = {}): Facture => ({
++  numero: "FAC-0001",
++  clientNom: "SARL Dupont",
++  date: "2026-03-15",
++  montant: 0,
++  lignes: [{ quantite: 10, prixUnitaire: 100, tauxTVA: 20 }],
++  ...over,
++});
++
++function fec(params: Partial<Parameters<typeof genererFEC>[0]> = {}) {
++  const sortie = genererFEC({
++    factures: [], paiements: [], depenses: [], annee: 2026, siren: "123456789", ...params,
++  });
++  const [entete, ...lignes] = sortie.replace("\uFEFF", "").split("\r\n");
++  const colonnes = entete.split("\t");
++  const lignesObj = lignes.map((l) => {
++    const v = l.split("\t");
++    return Object.fromEntries(colonnes.map((c, i) => [c, v[i]]));
++  });
++  return { sortie, colonnes, lignes: lignesObj };
++}
++
++const nombre = (s: string) => Number(s.replace(",", "."));
++
++/** Somme débit − crédit par écriture, en centimes. */
++function desequilibres(lignes: Record<string, string>[]) {
++  const soldes = new Map<string, number>();
++  for (const l of lignes) {
++    const solde = Math.round(nombre(l.Debit) * 100) - Math.round(nombre(l.Credit) * 100);
++    soldes.set(l.EcritureNum, (soldes.get(l.EcritureNum) ?? 0) + solde);
++  }
++  return [...soldes.entries()].filter(([, s]) => s !== 0);
++}
++
++describe("genererFEC — format", () => {
++  it("écrit les 18 colonnes réglementaires dans l'ordre, séparées par des tabulations", () => {
++    const { colonnes } = fec();
++    expect(colonnes).toEqual([
++      "JournalCode", "JournalLib", "EcritureNum", "EcritureDate", "CompteNum", "CompteLib",
++      "CompAuxNum", "CompAuxLib", "PieceRef", "PieceDate", "EcritureLib", "Debit", "Credit",
++      "EcritureLet", "DateLet", "ValidDate", "Montantdevise", "Idevise",
++    ]);
++  });
++
++  it("commence par un BOM UTF-8 et sépare les lignes par CRLF", () => {
++    const { sortie } = fec({ factures: [facture()] });
++    expect(sortie.startsWith("\uFEFF")).toBe(true);
++    expect(sortie).toContain("\r\n");
++  });
++
++  it("garde 18 champs sur chaque ligne, même avec des caractères parasites", () => {
++    const { sortie, colonnes } = fec({
++      factures: [facture({ clientNom: "Dupont\tet\nfils | SARL", numero: "FAC|0001" })],
++    });
++    for (const l of sortie.replace("\uFEFF", "").split("\r\n")) {
++      expect(l.split("\t")).toHaveLength(colonnes.length);
++    }
++  });
++
++  it("formate dates en AAAAMMJJ et montants avec une virgule", () => {
++    const { lignes } = fec({ factures: [facture()] });
++    expect(lignes[0].EcritureDate).toBe("20260315");
++    expect(lignes[0].Debit).toBe("1200,00");
++  });
++
++  it("numérote les écritures de façon continue", () => {
++    const { lignes } = fec({ factures: [facture(), facture({ numero: "FAC-0002" })] });
++    expect([...new Set(lignes.map((l) => l.EcritureNum))]).toEqual(["2026000001", "2026000002"]);
++  });
++});
++
++describe("genererFEC — ventes", () => {
++  it("débite le client du TTC et crédite les ventes (HT) et la TVA", () => {
++    const { lignes } = fec({ factures: [facture()] });
++    expect(lignes.map((l) => [l.CompteNum, l.Debit, l.Credit])).toEqual([
++      ["411000", "1200,00", "0,00"],
++      ["706000", "0,00", "1000,00"],
++      ["445710", "0,00", "200,00"],
++    ]);
++  });
++
++  it("ventile la TVA par taux", () => {
++    const { lignes } = fec({
++      factures: [facture({ lignes: [
++        { quantite: 1, prixUnitaire: 100, tauxTVA: 20 },
++        { quantite: 1, prixUnitaire: 100, tauxTVA: 10 },
++        { quantite: 1, prixUnitaire: 100, tauxTVA: 5.5 },
++      ] })],
++    });
++    const tva = Object.fromEntries(
++      lignes.filter((l) => l.CompteNum.startsWith("4457")).map((l) => [l.CompteNum, l.Credit]),
++    );
++    expect(tva).toEqual({ "445710": "20,00", "445711": "10,00", "445712": "5,50" });
++  });
++
++  it("n'écrit pas de ligne de TVA pour un taux à 0 %", () => {
++    const { lignes } = fec({
++      factures: [facture({ lignes: [{ quantite: 1, prixUnitaire: 100, tauxTVA: 0 }] })],
++    });
++    expect(lignes).toHaveLength(2);
++  });
++
++  it("équilibre débit et crédit sur des cas simples", () => {
++    const { lignes } = fec({ factures: [facture(), facture({ numero: "FAC-0002" })] });
++    expect(desequilibres(lignes)).toEqual([]);
++  });
++
++  // Une écriture comptable doit TOUJOURS être équilibrée au centime près.
++  it("équilibre débit et crédit malgré les arrondis (500 factures aléatoires)", () => {
++    let graine = 42;
++    const alea = () => ((graine = (graine * 1664525 + 1013904223) % 4294967296) / 4294967296);
++    const taux = [0, 5.5, 10, 20];
++    const factures = Array.from({ length: 500 }, (_, i) =>
++      facture({
++        numero: `FAC-${i}`,
++        lignes: Array.from({ length: 1 + Math.floor(alea() * 4) }, () => ({
++          quantite: Math.round(alea() * 1000) / 100 + 0.01,
++          prixUnitaire: Math.round(alea() * 100000) / 100,
++          tauxTVA: taux[Math.floor(alea() * 4)],
++        })),
++      }),
++    );
++    expect(desequilibres(fec({ factures }).lignes)).toEqual([]);
++  });
++});
++
++describe("genererFEC — cohérence avec la facture", () => {
++  // Même règle que la base (total_ttc_lignes) : arrondi du total TTC, pas ligne à ligne.
++  it("le débit client égale le TTC arrondi de la facture", () => {
++    const { lignes } = fec({
++      factures: [facture({ lignes: [
++        { quantite: 3, prixUnitaire: 33.33, tauxTVA: 5.5 },
++        { quantite: 7, prixUnitaire: 12.99, tauxTVA: 10 },
++        { quantite: 1, prixUnitaire: 0.37, tauxTVA: 20 },
++      ] })],
++    });
++    const ttc = 3 * 33.33 * 1.055 + 7 * 12.99 * 1.1 + 0.37 * 1.2;
++    expect(nombre(lignes[0].Debit)).toBeCloseTo(Math.round(ttc * 100) / 100, 2);
++    expect(desequilibres(lignes)).toEqual([]);
++  });
++});
++
++describe("genererFEC — encaissements et achats", () => {
++  it("débite la banque et crédite le client pour un virement", () => {
++    const { lignes } = fec({
++      paiements: [{ id: "p1", factureNumero: "FAC-0001", clientNom: "Dupont", montant: 500,
++        date: "2026-04-01", mode: "Virement", reference: "" }],
++    });
++    expect(lignes.map((l) => [l.JournalCode, l.CompteNum, l.Debit, l.Credit])).toEqual([
++      ["BQ", "512000", "500,00", "0,00"],
++      ["BQ", "411000", "0,00", "500,00"],
++    ]);
++  });
++
++  it("utilise la caisse pour les espèces", () => {
++    const { lignes } = fec({
++      paiements: [{ id: "p1", factureNumero: "FAC-1", clientNom: "D", montant: 10,
++        date: "2026-04-01", mode: "Espèces", reference: "" }],
++    });
++    expect(lignes[0].CompteNum).toBe("530000");
++  });
++
++  it.each([
++    ["Matériaux", "601000"], ["Main-d'oeuvre", "641000"], ["Transport", "624000"],
++    ["Location de matériel", "613000"], ["Sous-traitance", "611000"], ["Autre", "628000"],
++  ])("impute la catégorie « %s » au compte %s", (categorie, compte) => {
++    const { lignes } = fec({
++      depenses: [{ id: "abcdef123456", description: "x", categorie, fournisseur: "F",
++        montant: 100, date: "2026-02-01", reference: "" }],
++    });
++    expect(lignes[0].CompteNum).toBe(compte);
++    expect(desequilibres(lignes)).toEqual([]);
++  });
++
++  // Régression : toute catégorie acceptée par l'API doit avoir un compte dédié.
++  it("ne laisse aucune catégorie de dépense sur le compte par défaut sauf « Autre »", async () => {
++    const { CATEGORIES_DEPENSE } = await import("./api/depenses");
++    for (const categorie of CATEGORIES_DEPENSE.filter((c) => c !== "Autre")) {
++      const { lignes } = fec({
++        depenses: [{ id: "abcdef123456", description: "x", categorie, fournisseur: "F",
++          montant: 1, date: "2026-02-01", reference: "" }],
++      });
++      expect(lignes[0].CompteNum, categorie).not.toBe("628000");
++    }
++  });
++});
++
++describe("nomFichierFEC", () => {
++  it("suit le format SIRENFECAAAAMMJJ.txt (clôture au 31/12)", () => {
++    expect(nomFichierFEC("123456789", 2026)).toBe("123456789FEC20261231.txt");
++  });
++});
+diff --git a/src/lib/fec.ts b/src/lib/fec.ts
+index f54b203..238be3b 100644
+--- a/src/lib/fec.ts
++++ b/src/lib/fec.ts
+@@ -40,6 +40,11 @@ function montant(valeur: number): string {
+   return valeur.toFixed(2).replace(".", ",");
+ }
+ 
++/** Arrondit un montant en euros au centime le plus proche et le renvoie en centimes entiers. */
++function centimes(valeur: number): number {
++  return Math.round(parseFloat((valeur * 100).toPrecision(12)));
++}
++
+ function nettoyer(texte: string): string {
+   // Pas de tabulation ni retour chariot dans les champs
+   return texte.replace(/[\t\r\n|]/g, " ").trim();
+@@ -64,7 +69,7 @@ const LIBELLES_MODE: Record<string, string> = {
+ 
+ const COMPTES_CHARGE: Record<string, string> = {
+   "Matériaux":          "601000",
+-  "Main-d'?uvre":       "641000",
++  "Main-d'oeuvre":       "641000",
+   "Transport":          "624000",
+   "Location de matériel": "613000",
+   "Sous-traitance":     "611000",
+@@ -73,7 +78,7 @@ const COMPTES_CHARGE: Record<string, string> = {
+ 
+ const LIBELLES_CHARGE: Record<string, string> = {
+   "Matériaux":          "Achats matériaux",
+-  "Main-d'?uvre":       "Charges de personnel",
++  "Main-d'oeuvre":       "Charges de personnel",
+   "Transport":          "Transport",
+   "Location de matériel": "Locations",
+   "Sous-traitance":     "Sous-traitance",
+@@ -141,19 +146,37 @@ export function genererFEC(params: {
+     const dateF = dateToFEC(f.date);
+     const num = numEcriture();
+ 
+-    // Calcul HT et TVA par taux
+-    const groupesTVA = new Map<number, number>();
+-    let totalHT = 0;
++    // Calcul HT et TVA par taux, en centimes entiers : une écriture FEC doit être
++    // équilibrée au centime près, et son TTC doit égaler celui de la facture
++    // (arrondi du total, comme factures.montant en base).
++    const tvaExacteParTaux = new Map<number, number>();
++    let htExact = 0;
+ 
+     for (const l of f.lignes) {
+       const ht = (l.prixUnitaire ?? 0) * (l.quantite ?? 0);
+       const taux = l.tauxTVA ?? 20;
+-      totalHT += ht;
+-      groupesTVA.set(taux, (groupesTVA.get(taux) ?? 0) + ht * taux / 100);
++      htExact += ht;
++      tvaExacteParTaux.set(taux, (tvaExacteParTaux.get(taux) ?? 0) + ht * taux / 100);
++    }
++
++    const tvaExacte = Array.from(tvaExacteParTaux.values()).reduce((s, v) => s + v, 0);
++    const htCentimes = centimes(htExact);
++    const ttcCentimes = centimes(htExact + tvaExacte);
++    const tvaCentimes: [number, number][] = Array.from(tvaExacteParTaux.entries()).map(
++      ([taux, v]) => [taux, centimes(v)],
++    );
++
++    // L'arrondi par taux peut s'écarter du total : l'écart va sur le taux le plus élevé en montant.
++    const ecart = ttcCentimes - htCentimes - tvaCentimes.reduce((s, [, c]) => s + c, 0);
++    if (ecart !== 0 && tvaCentimes.length > 0) {
++      let iMax = 0;
++      tvaCentimes.forEach(([, c], i) => { if (c > tvaCentimes[iMax][1]) iMax = i; });
++      tvaCentimes[iMax][1] += ecart;
+     }
+ 
+-    const totalTVA = Array.from(groupesTVA.values()).reduce((s, v) => s + v, 0);
+-    const totalTTC = totalHT + totalTVA;
++    const totalHT = htCentimes / 100;
++    const totalTTC = ttcCentimes / 100;
++    const groupesTVA = new Map<number, number>(tvaCentimes.map(([t, c]) => [t, c / 100]));
+ 
+     // Débit client 411000
+     lignes.push({
+diff --git a/src/lib/plans.ts b/src/lib/plans.ts
+index f975235..5533b4f 100644
+--- a/src/lib/plans.ts
++++ b/src/lib/plans.ts
+@@ -31,7 +31,7 @@ export const PLANS = {
+             membres: 5,
+         },
+         fonctionnalites: [
+-            "120 clients",
++            "100 clients",
+             "50 chantiers actifs",
+             "Devis et factures illimités",
+             "5 membres d'équipe",
+diff --git a/src/lib/rateLimit.test.ts b/src/lib/rateLimit.test.ts
+new file mode 100644
+index 0000000..962bcfa
+--- /dev/null
++++ b/src/lib/rateLimit.test.ts
+@@ -0,0 +1,27 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
++import { rateLimit } from "./rateLimit";
++
++describe("rateLimit", () => {
++  beforeEach(() => vi.useFakeTimers());
++  afterEach(() => vi.useRealTimers());
++
++  it("autorise jusqu'à la limite puis bloque", () => {
++    const cle = "test:limite";
++    expect([1, 2, 3].map(() => rateLimit(cle, 3, 1000))).toEqual([true, true, true]);
++    expect(rateLimit(cle, 3, 1000)).toBe(false);
++  });
++
++  it("repart de zéro après la fenêtre", () => {
++    const cle = "test:fenetre";
++    rateLimit(cle, 1, 1000);
++    expect(rateLimit(cle, 1, 1000)).toBe(false);
++    vi.advanceTimersByTime(1001);
++    expect(rateLimit(cle, 1, 1000)).toBe(true);
++  });
++
++  it("compte chaque clé séparément", () => {
++    rateLimit("test:a", 1, 1000);
++    expect(rateLimit("test:a", 1, 1000)).toBe(false);
++    expect(rateLimit("test:b", 1, 1000)).toBe(true);
++  });
++});
+diff --git a/src/lib/stripe.test.ts b/src/lib/stripe.test.ts
+new file mode 100644
+index 0000000..9cf81cc
+--- /dev/null
++++ b/src/lib/stripe.test.ts
+@@ -0,0 +1,28 @@
++import { describe, expect, it } from "vitest";
++import { PLANS } from "./stripe";
++
++describe("PLANS", () => {
++  const cles = ["clients", "chantiers", "devis", "factures", "membres"] as const;
++
++  it("les limites augmentent du plan Gratuit au plan Business", () => {
++    for (const cle of cles) {
++      expect(PLANS.gratuit.limites[cle]).toBeLessThan(PLANS.pro.limites[cle]);
++      expect(PLANS.pro.limites[cle]).toBeLessThan(PLANS.business.limites[cle]);
++    }
++  });
++
++  it("le plan Business est illimité", () => {
++    for (const cle of cles) expect(PLANS.business.limites[cle]).toBe(Infinity);
++  });
++
++  it("l'abonnement annuel coûte moins que 12 mois", () => {
++    expect(PLANS.pro.prixAnnuel).toBeLessThan(PLANS.pro.prixMensuel * 12);
++    expect(PLANS.business.prixAnnuel).toBeLessThan(PLANS.business.prixMensuel * 12);
++  });
++
++  // Garde-fou : l'affichage commercial doit refléter la limite réellement appliquée.
++  it("le nombre de clients affiché correspond à la limite", () => {
++    expect(PLANS.gratuit.fonctionnalites[0]).toBe(`${PLANS.gratuit.limites.clients} clients`);
++    expect(PLANS.pro.fonctionnalites[0]).toBe(`${PLANS.pro.limites.clients} clients`);
++  });
++});
+diff --git a/supabase/README.md b/supabase/README.md
+index b4cda61..5725c96 100644
+--- a/supabase/README.md
++++ b/supabase/README.md
+@@ -4,6 +4,10 @@ Les migrations de ce dossier décrivent toute la base de ChantierFlow : tables,
+ 
+ > **Important — schéma reconstitué.** Il a été déduit du code de l'application (requêtes `.from()`, `.rpc()`, colonnes lues et écrites), **pas exporté depuis ta base de production**. Il a été testé sur un PostgreSQL 16 vierge (scénario complet : création d'entreprise, devis, signature, facture, paiement, stock, isolation entre entreprises), mais il peut différer de ce qui tourne réellement chez toi. Voir « Si la base existe déjà » ci-dessous.
+ 
++## Tests
++
++`supabase/tests/run.sh` rejoue les migrations sur un PostgreSQL vierge (avec un faux schéma `auth` : `stub_supabase.sql`) puis exécute `schema_test.sql`. Il tourne aussi dans la CI. Voir le README principal.
++
+ ## Migrations
+ 
+ | Fichier | Contenu |
+@@ -91,9 +95,12 @@ Ces écarts entre le code et la base ont été relevés pendant la reconstitutio
+ - **Limites de plan** : `api/devis`, `api/chantiers` et `api/equipe` vérifient la bonne limite (elles comptaient les clients).
+ - **Devis → chantier** : le chantier est résolu avant l'insertion, donc enregistré avec le devis.
+ - **Rôle « collaborateur »** : l'API accepte les deux graphies et enregistre `collaborator` ; la valeur par défaut du formulaire d'invitation (`"collaborateurr"`) est corrigée.
+-- `StatutDevis` inclut `Facturé` ; `plans.ts` affiche 120 clients pour le plan Pro.
++- `StatutDevis` inclut `Facturé`.
++- **Catégorie de dépense « Main-d’œuvre »** : l'interface l'envoyait avec une apostrophe typographique et un œ, l'API et la base attendent `Main-d'oeuvre`. La création était refusée et l'affichage retombait sur « Autre ». L'API accepte maintenant les deux graphies et l'export FEC utilise la bonne clé (compte 641000 au lieu de 628000).
++- **Export FEC** : les écritures de vente étaient déséquilibrées d'un centime sur certaines factures (arrondi par taux de TVA). Calcul refait en centimes entiers, avec un TTC identique à `factures.montant`.
+ 
+ ## Restant à surveiller
+ 
+ - Numérotation : le compteur avance même si l'insertion échoue, d'où des trous possibles (voir plus haut).
++- `src/lib/plans.ts` est un doublon inutilisé de `src/lib/stripe.ts` (la version réellement importée, avec 100 clients pour le plan Pro). À supprimer pour éviter qu'ils divergent.
+ - Les routes `devis/signer` et `devis/public` utilisent le client de session : elles fonctionnent pour un visiteur anonyme grâce aux fonctions SQL `signer_devis`, `get_devis_public` et à `grant execute … to anon`.
+diff --git a/supabase/tests/run.sh b/supabase/tests/run.sh
+new file mode 100755
+index 0000000..571b271
+--- /dev/null
++++ b/supabase/tests/run.sh
+@@ -0,0 +1,16 @@
++#!/usr/bin/env bash
++# Rejoue les migrations sur un PostgreSQL VIERGE puis lance les tests SQL.
++# Usage : DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres supabase/tests/run.sh
++# ATTENTION : la base est vidée (schémas public/auth/tests recréés). Ne jamais viser un vrai projet.
++set -euo pipefail
++cd "$(dirname "$0")/../.."
++: "${DATABASE_URL:?Définis DATABASE_URL (base de test jetable)}"
++PSQL=(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q)
++
++"${PSQL[@]}" -c "drop schema if exists public cascade; create schema public; drop schema if exists auth cascade; drop schema if exists tests cascade;"
++"${PSQL[@]}" -f supabase/tests/stub_supabase.sql
++for f in supabase/migrations/*.sql; do
++  echo "→ $f"
++  "${PSQL[@]}" -f "$f"
++done
++"${PSQL[@]}" -f supabase/tests/schema_test.sql
+diff --git a/supabase/tests/schema_test.sql b/supabase/tests/schema_test.sql
+new file mode 100644
+index 0000000..3b886f8
+--- /dev/null
++++ b/supabase/tests/schema_test.sql
+@@ -0,0 +1,194 @@
++-- Tests de bout en bout des migrations : numérotation, totaux, signature publique,
++-- paiements, stocks, invitations, isolation entre entreprises, protection de l'abonnement.
++-- Échoue (code ≠ 0) à la première assertion fausse.
++\set ON_ERROR_STOP on
++\set A '11111111-1111-1111-1111-111111111111'
++\set B '22222222-2222-2222-2222-222222222222'
++\set C '33333333-3333-3333-3333-333333333333'
++
++-- ---- Outils de test ---------------------------------------------------------
++create schema tests;
++grant usage on schema tests to anon, authenticated;
++
++create function tests.eq(p_actual anyelement, p_expected anyelement, p_msg text) returns void
++language plpgsql as $$
++begin
++  if p_actual is distinct from p_expected then
++    raise exception 'ÉCHEC : % — obtenu %, attendu %', p_msg, p_actual, p_expected;
++  end if;
++  raise notice 'ok : %', p_msg;
++end $$;
++
++create function tests.raises(p_sql text, p_fragment text) returns void
++language plpgsql as $$
++begin
++  begin
++    execute p_sql;
++  exception when others then
++    if sqlerrm ilike '%' || p_fragment || '%' then
++      raise notice 'ok : refus attendu (%)', p_fragment;
++      return;
++    end if;
++    raise exception 'ÉCHEC : erreur inattendue (attendu « % ») : %', p_fragment, sqlerrm;
++  end;
++  raise exception 'ÉCHEC : aucune erreur levée (attendu « % ») pour : %', p_fragment, p_sql;
++end $$;
++
++create function tests.login(p_uid uuid, p_email text) returns void language plpgsql as $$
++begin
++  perform set_config('request.jwt.claim.sub', p_uid::text, false);
++  perform set_config('request.jwt.claim.email', p_email, false);
++  set role authenticated;
++end $$;
++
++create function tests.anon() returns void language plpgsql as $$
++begin
++  perform set_config('request.jwt.claim.sub', '', false);
++  set role anon;
++end $$;
++
++\o /dev/null
++-- ---- Utilisateurs -----------------------------------------------------------
++insert into auth.users (id, email, raw_user_meta_data) values
++  (:'A', 'owner@x.fr', '{"full_name":"Awa Owner"}'),
++  (:'B', 'bob@x.fr',   '{"full_name":"Bob Collab"}'),
++  (:'C', 'carl@x.fr',  '{"full_name":"Carl Autre"}');
++
++select tests.eq((select count(*) from public.profiles), 3::bigint, 'un profil est créé automatiquement par utilisateur');
++
++-- ---- Entreprise A -----------------------------------------------------------
++select tests.login(:'A', 'owner@x.fr');
++select public.create_organization('Maçonnerie Awa', 'construction') as org \gset
++
++select tests.eq((select role from public.organization_members where organization_id = :'org' and user_id = :'A'),
++                'owner', 'le créateur devient owner');
++select tests.eq((select nom from public.organization_settings where organization_id = :'org'),
++                'Maçonnerie Awa', 'les réglages sont créés avec le nom');
++select tests.eq((select essai_termine_le > now() from public.organizations where id = :'org'),
++                true, 'un essai est ouvert à la création');
++
++insert into public.clients (organization_id, nom, entreprise) values (:'org', 'Dupont', 'SARL Dupont')
++  returning id as cli \gset
++
++-- Numérotation
++select tests.eq(public.next_document_number(:'org', 'DEV'), 'DEV-0001', 'premier devis = DEV-0001');
++select tests.eq(public.next_document_number(:'org', 'DEV'), 'DEV-0002', 'numérotation continue');
++select tests.eq(public.next_document_number(:'org', 'FAC'), 'FAC-0001', 'compteur indépendant par type');
++select tests.raises(format('select public.next_document_number(%L, %L)', :'org', 'XXX'), 'invalide');
++
++-- Devis : total TTC calculé par la base
++insert into public.devis (organization_id, numero, client_id, lignes)
++values (:'org', 'DEV-0001', :'cli',
++  '[{"designation":"Mur","quantite":10,"prixUnitaire":100,"tauxTVA":20},
++    {"designation":"Enduit","quantite":2,"prixUnitaire":50,"tauxTVA":10}]')
++returning id as dev, signature_token as tok \gset
++select tests.eq((select montant from public.devis where id = :'dev'), 1310.00::numeric, 'devis : TTC = 1200 + 110');
++select tests.eq((select statut from public.devis where id = :'dev'), 'Brouillon', 'devis : statut initial');
++select tests.raises(format($q$insert into public.devis (organization_id, numero, client_id, lignes) values (%L,'DEV-0001',%L,'[]')$q$, :'org', :'cli'),
++                    'duplicate key');
++
++select public.changer_statut_devis(:'dev', 'Envoyé');
++
++-- ---- Signature publique (sans compte) ----------------------------------------
++select tests.anon();
++select tests.raises('select * from public.devis', 'permission denied');
++select tests.eq(public.get_devis_public(:'tok') ->> 'numero', 'DEV-0001', 'anon : lecture du devis via son jeton');
++select tests.eq(public.get_devis_public('mauvais-jeton'), null::jsonb, 'anon : jeton inconnu = rien');
++select tests.raises(format('select public.signer_devis(%L, %L)', :'tok', 'X'), 'nom complet');
++select public.signer_devis(:'tok', 'Jean Dupont', '1.2.3.4');
++select tests.raises(format('select public.signer_devis(%L, %L)', :'tok', 'Jean Dupont'), 'déjà été signé');
++
++select tests.login(:'A', 'owner@x.fr');
++select tests.eq((select statut from public.devis where id = :'dev'), 'Accepté', 'devis signé = Accepté');
++select tests.eq((select signature_nom from public.devis where id = :'dev'), 'Jean Dupont', 'nom du signataire conservé');
++select tests.raises(format('select public.changer_statut_devis(%L, %L)', :'dev', 'Faux'), 'invalide');
++
++-- ---- Facture, paiements -------------------------------------------------------
++insert into public.factures (organization_id, numero, devis_id, client_id, lignes)
++select organization_id, 'FAC-0001', id, client_id, lignes from public.devis where id = :'dev'
++returning id as fac \gset
++select tests.eq((select montant from public.factures where id = :'fac'), 1310.00::numeric, 'facture : TTC recalculé');
++select tests.eq((select client_nom from public.factures where id = :'fac'), 'SARL Dupont', 'facture : nom client copié');
++select tests.eq((select devis_numero from public.factures where id = :'fac'), 'DEV-0001', 'facture : numéro de devis copié');
++select tests.eq((select date_echeance from public.factures where id = :'fac'), current_date + 30, 'facture : échéance = +30 jours');
++
++select public.enregistrer_paiement(:'fac', 500, current_date, 'Virement', 'acompte');
++select tests.eq((select statut from public.factures where id = :'fac'), 'À payer', 'paiement partiel : reste « À payer »');
++select tests.raises(format('select public.enregistrer_paiement(%L, 900, current_date, %L)', :'fac', 'Virement'), 'dépasse');
++select tests.raises(format('select public.enregistrer_paiement(%L, 0, current_date, %L)', :'fac', 'Virement'), 'supérieur à zéro');
++select public.enregistrer_paiement(:'fac', 810, current_date, 'Chèque', 'solde');
++select tests.eq((select statut from public.factures where id = :'fac'), 'Payée', 'solde réglé : « Payée »');
++select tests.raises(format('insert into public.paiements (organization_id, facture_id, montant) values (%L, %L, 1)', :'org', :'fac'),
++                    'row-level security');
++delete from public.factures where id = :'fac';   -- aucune politique de suppression : 0 ligne touchée, sans erreur
++select tests.eq((select count(*) from public.factures), 1::bigint, 'une facture ne peut pas être supprimée');
++
++-- ---- Stocks -------------------------------------------------------------------
++insert into public.materiaux (organization_id, reference, nom) values (:'org', 'CIM-1', 'Ciment') returning id as mat \gset
++select public.enregistrer_mouvement_stock(:'mat', 'Entrée', 50, current_date);
++select public.enregistrer_mouvement_stock(:'mat', 'Sortie', 20, current_date);
++select tests.eq((select stock_actuel from public.materiaux where id = :'mat'), 30::numeric, 'stock : 50 − 20 = 30');
++select tests.raises(format('select public.enregistrer_mouvement_stock(%L, %L, 999, current_date)', :'mat', 'Sortie'), 'insuffisant');
++select public.enregistrer_mouvement_stock(:'mat', 'Ajustement', 12, current_date);
++select tests.eq((select stock_actuel from public.materiaux where id = :'mat'), 12::numeric, 'stock : ajustement = nouvelle valeur');
++select tests.eq((select count(*) from public.mouvements_stock), 3::bigint, 'stock : 3 mouvements historisés');
++
++-- ---- Pointage + portail client -------------------------------------------------
++insert into public.chantiers (organization_id, client_id, nom) values (:'org', :'cli', 'Villa Dupont')
++  returning id as ch, token_client as ctok \gset
++insert into public.pointages (organization_id, chantier_id, user_id, date, heures)
++values (:'org', :'ch', :'A', current_date, 7.5);
++select tests.eq((select user_nom from public.pointages), 'Awa Owner', 'pointage : nom du salarié copié');
++select tests.eq((select chantier_nom from public.pointages), 'Villa Dupont', 'pointage : nom du chantier copié');
++select tests.raises(format($q$insert into public.pointages (organization_id, chantier_id, date, heures) values (%L,%L,current_date,25)$q$, :'org', :'ch'), 'check');
++
++select tests.anon();
++select tests.eq(public.get_chantier_public(:'ctok'), null::jsonb, 'portail : rien tant que le partage est désactivé');
++select tests.login(:'A', 'owner@x.fr');
++update public.chantiers set partage_client = true where id = :'ch';
++select tests.anon();
++select tests.eq(public.get_chantier_public(:'ctok') ->> 'nom', 'Villa Dupont', 'portail : visible une fois partagé');
++select tests.eq(jsonb_array_length(public.get_chantier_public(:'ctok') -> 'pointages'), 1, 'portail : heures visibles');
++select tests.eq(jsonb_array_length(public.get_chantier_public(:'ctok') -> 'factures'), 0, 'portail : factures masquées par défaut');
++
++-- ---- Équipe -----------------------------------------------------------------------
++select tests.login(:'A', 'owner@x.fr');
++select public.inviter_membre(:'org', 'bob@x.fr', 'collaborateur');
++select tests.eq((select role from public.invitations where email = 'bob@x.fr'), 'collaborator', '« collaborateur » est converti en « collaborator »');
++select tests.raises(format('select public.inviter_membre(%L, %L, %L)', :'org', 'z@x.fr', 'owner'), 'Rôle invalide');
++select tests.raises(format('select public.inviter_membre(%L, %L, %L)', :'org', 'pas-un-mail', 'admin'), 'invalide');
++select token as itok from public.invitations where email = 'bob@x.fr' \gset
++
++select tests.login(:'C', 'carl@x.fr');
++select tests.raises(format('select public.accepter_invitation(%L)', :'itok'), 'autre adresse');
++select tests.eq((select count(*) from public.devis), 0::bigint, 'isolation : un étranger ne voit aucun devis');
++select tests.eq((select count(*) from public.clients), 0::bigint, 'isolation : un étranger ne voit aucun client');
++select tests.raises(format($q$insert into public.clients (organization_id, nom) values (%L, 'intrus')$q$, :'org'), 'row-level security');
++
++select tests.login(:'B', 'bob@x.fr');
++select public.accepter_invitation(:'itok');
++select tests.raises(format('select public.accepter_invitation(%L)', :'itok'), 'déjà été utilisée');
++select tests.eq((select count(*) from public.devis), 1::bigint, 'le nouveau membre voit les devis');
++select tests.eq((select full_name from public.organization_members where user_id = :'B'), 'Bob Collab', 'nom du membre copié depuis le profil');
++
++-- Un collaborateur ne peut ni inviter, ni toucher à l'abonnement, ni aux réglages
++select tests.raises(format('select public.inviter_membre(%L, %L, %L)', :'org', 'z@x.fr', 'admin'), 'propriétaire ou un administrateur');
++select tests.raises('update public.organizations set plan = ''business''', 'permission denied');
++update public.organization_settings set nom = 'Piraté';   -- aucune politique pour un collaborateur : 0 ligne touchée
++select tests.eq((select nom from public.organization_settings), 'Maçonnerie Awa', 'réglages inchangés par un collaborateur');
++select tests.raises(format('select public.enregistrer_paiement(%L, 1, current_date, %L)', :'fac', 'Virement'), 'accès refusé');
++
++-- ---- Suppression de compte -------------------------------------------------------------
++select tests.login(:'A', 'owner@x.fr');
++select tests.raises('select public.supprimer_mon_compte()', 'autres membres');
++select tests.login(:'B', 'bob@x.fr');
++select public.supprimer_mon_compte();
++select tests.eq((select count(*) from public.organization_members where user_id = :'B'), 0::bigint, 'collaborateur : adhésion supprimée');
++select tests.login(:'A', 'owner@x.fr');
++select public.supprimer_mon_compte();
++reset role;
++select tests.eq((select count(*) from public.organizations), 0::bigint, 'propriétaire seul : entreprise et données supprimées');
++select tests.eq((select count(*) from public.factures), 0::bigint, 'suppression en cascade des factures');
++
++\echo
++\echo === Tous les tests SQL ont réussi ===
+diff --git a/supabase/tests/stub_supabase.sql b/supabase/tests/stub_supabase.sql
+new file mode 100644
+index 0000000..811912f
+--- /dev/null
++++ b/supabase/tests/stub_supabase.sql
+@@ -0,0 +1,24 @@
++-- Simule le strict minimum de Supabase (rôles, schéma auth) pour tester les
++-- migrations sur un PostgreSQL ordinaire (CI, poste sans Docker).
++-- NE PAS exécuter sur un vrai projet Supabase.
++do $$ begin
++  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
++  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
++  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
++end $$;
++
++create schema auth;
++create table auth.users (
++  id uuid primary key default gen_random_uuid(),
++  email text,
++  raw_user_meta_data jsonb default '{}'::jsonb
++);
++create function auth.uid() returns uuid language sql stable as
++  $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
++create function auth.jwt() returns jsonb language sql stable as
++  $$ select jsonb_build_object('email', current_setting('request.jwt.claim.email', true)) $$;
++
++grant usage on schema public, auth to anon, authenticated, service_role;
++-- Même comportement que Supabase : les nouveaux objets sont accessibles aux 3 rôles.
++alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
++alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+diff --git a/vitest.config.ts b/vitest.config.ts
+new file mode 100644
+index 0000000..c1433e6
+--- /dev/null
++++ b/vitest.config.ts
+@@ -0,0 +1,8 @@
++import { defineConfig } from "vitest/config";
++
++export default defineConfig({
++  test: {
++    environment: "node",
++    include: ["src/**/*.test.ts"],
++  },
++});
+-- 
+2.43.0
+

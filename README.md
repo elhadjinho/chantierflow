@@ -99,7 +99,7 @@ Ne commite jamais `.env.local` (il est ignoré par Git). La clé `SUPABASE_SERVI
 
 | | Gratuit | Pro (29 €/mois) | Business (79 €/mois) |
 |---|---|---|---|
-| Clients | 5 | 120 | illimité |
+| Clients | 5 | 100 | illimité |
 | Chantiers | 3 | 50 | illimité |
 | Devis / factures | 10 / 10 | 500 / 500 | illimité |
 | Membres | 1 | 5 | illimité |
@@ -146,11 +146,23 @@ Toutes les routes API commencent par `getAuthContext()` (`src/lib/api/context.ts
 ## Scripts
 
 ```bash
-npm run dev      # serveur de développement
-npm run build    # build de production
-npm run start    # lance le build
-npm run lint     # ESLint
+npm run dev         # serveur de développement
+npm run build       # build de production
+npm run start       # lance le build
+npm run lint        # ESLint
+npm run typecheck   # contrôle TypeScript
+npm test            # tests unitaires (Vitest)
 ```
+
+## Tests et intégration continue
+
+- **Tests unitaires** (`src/**/*.test.ts`, Vitest) : validation des lignes de devis, limites de plan, export FEC (équilibre débit/crédit au centime), catégories de dépenses, limitation de fréquence.
+- **Tests SQL** (`supabase/tests/`) : rejouent les migrations sur un PostgreSQL vierge puis vérifient numérotation, totaux, signature publique, paiements, stocks, invitations, isolation entre entreprises et protection de l'abonnement. En local, sur une base **jetable** :
+  ```bash
+  DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres bash supabase/tests/run.sh
+  ```
+  (le script vide la base visée : ne jamais l'utiliser sur un vrai projet Supabase).
+- **GitHub Actions** (`.github/workflows/ci.yml`) : à chaque push et pull request, contrôle des types, tests, ESLint (non bloquant pour l'instant), build, puis migrations et tests SQL.
 
 ## Déploiement
 

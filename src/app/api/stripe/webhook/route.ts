@@ -1,18 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { stripe } from "../../../../lib/stripe.server";
-import { createClient } from "../../../../lib/supabase/server";
+import { createAdminClient } from "../../../../lib/supabase/admin";
 import { PLANS } from "../../../../lib/stripe";
 
 
 async function mettreAJourPlan(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: ReturnType<typeof createAdminClient>,
   organizationId: string,
   plan: string,
   statut: string,
   subscriptionId: string,
   expireLeTimestamp?: number | null,
 ) {
-  await supabase
+  const { error } = await supabase
     .from("organizations")
     .update({
       plan,
@@ -23,6 +23,11 @@ async function mettreAJourPlan(
         : null,
     })
     .eq("id", organizationId);
+
+  // Une erreur ici fait répondre 500 : Stripe réessaiera l'envoi du webhook.
+  if (error) {
+    throw new Error(`Mise à jour du plan impossible : ${error.message}`);
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -46,7 +51,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Webhook invalide." }, { status: 400 });
   }
 
-  const supabase = await createClient();
+  // Le webhook n'a pas de session utilisateur : il faut la clé service_role.
+  const supabase = createAdminClient();
 
   // On cast en Record pour éviter les problèmes de types selon la version Stripe
   const obj = event.data.object as unknown as Record<string, unknown>;

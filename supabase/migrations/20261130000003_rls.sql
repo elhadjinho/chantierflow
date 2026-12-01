@@ -146,13 +146,11 @@ create policy "journal : écriture" on public.activity_logs for insert to authen
 -- Droits par colonne / par table
 -- =============================================================================
 
--- L'abonnement (plan, statut, Stripe…) ne doit JAMAIS être modifiable par un
--- utilisateur : seul le webhook Stripe (clé service_role) l'écrit.
+-- L'abonnement (plan, statut, identifiants Stripe…) ne doit JAMAIS être modifiable
+-- par un utilisateur : seuls le webhook Stripe et la route de paiement l'écrivent,
+-- avec la clé service_role (src/lib/supabase/admin.ts), qui contourne RLS.
 revoke insert, update, delete on public.organizations from authenticated;
-grant update (name, sector, stripe_customer_id) on public.organizations to authenticated;
--- ⚠ stripe_customer_id est écrit par /api/stripe/checkout avec le client utilisateur.
---   Idéalement, passer cette écriture côté serveur avec la clé service_role puis
---   retirer stripe_customer_id de la liste ci-dessus.
+grant update (name, sector) on public.organizations to authenticated;
 
 -- Membres et invitations : création uniquement via les fonctions SQL.
 revoke insert on public.organization_members from authenticated;

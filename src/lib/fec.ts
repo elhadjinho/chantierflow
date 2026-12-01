@@ -40,6 +40,11 @@ function montant(valeur: number): string {
   return valeur.toFixed(2).replace(".", ",");
 }
 
+/** Arrondit un montant en euros au centime le plus proche et le renvoie en centimes entiers. */
+function centimes(valeur: number): number {
+  return Math.round(parseFloat((valeur * 100).toPrecision(12)));
+}
+
 function nettoyer(texte: string): string {
   // Pas de tabulation ni retour chariot dans les champs
   return texte.replace(/[\t\r\n|]/g, " ").trim();
@@ -64,7 +69,7 @@ const LIBELLES_MODE: Record<string, string> = {
 
 const COMPTES_CHARGE: Record<string, string> = {
   "Matériaux":          "601000",
-  "Main-d'?uvre":       "641000",
+  "Main-d'oeuvre":       "641000",
   "Transport":          "624000",
   "Location de matériel": "613000",
   "Sous-traitance":     "611000",
@@ -73,7 +78,7 @@ const COMPTES_CHARGE: Record<string, string> = {
 
 const LIBELLES_CHARGE: Record<string, string> = {
   "Matériaux":          "Achats matériaux",
-  "Main-d'?uvre":       "Charges de personnel",
+  "Main-d'oeuvre":       "Charges de personnel",
   "Transport":          "Transport",
   "Location de matériel": "Locations",
   "Sous-traitance":     "Sous-traitance",
@@ -141,19 +146,37 @@ export function genererFEC(params: {
     const dateF = dateToFEC(f.date);
     const num = numEcriture();
 
-    // Calcul HT et TVA par taux
-    const groupesTVA = new Map<number, number>();
-    let totalHT = 0;
+    // Calcul HT et TVA par taux, en centimes entiers : une écriture FEC doit être
+    // équilibrée au centime près, et son TTC doit égaler celui de la facture
+    // (arrondi du total, comme factures.montant en base).
+    const tvaExacteParTaux = new Map<number, number>();
+    let htExact = 0;
 
     for (const l of f.lignes) {
       const ht = (l.prixUnitaire ?? 0) * (l.quantite ?? 0);
       const taux = l.tauxTVA ?? 20;
-      totalHT += ht;
-      groupesTVA.set(taux, (groupesTVA.get(taux) ?? 0) + ht * taux / 100);
+      htExact += ht;
+      tvaExacteParTaux.set(taux, (tvaExacteParTaux.get(taux) ?? 0) + ht * taux / 100);
     }
 
-    const totalTVA = Array.from(groupesTVA.values()).reduce((s, v) => s + v, 0);
-    const totalTTC = totalHT + totalTVA;
+    const tvaExacte = Array.from(tvaExacteParTaux.values()).reduce((s, v) => s + v, 0);
+    const htCentimes = centimes(htExact);
+    const ttcCentimes = centimes(htExact + tvaExacte);
+    const tvaCentimes: [number, number][] = Array.from(tvaExacteParTaux.entries()).map(
+      ([taux, v]) => [taux, centimes(v)],
+    );
+
+    // L'arrondi par taux peut s'écarter du total : l'écart va sur le taux le plus élevé en montant.
+    const ecart = ttcCentimes - htCentimes - tvaCentimes.reduce((s, [, c]) => s + c, 0);
+    if (ecart !== 0 && tvaCentimes.length > 0) {
+      let iMax = 0;
+      tvaCentimes.forEach(([, c], i) => { if (c > tvaCentimes[iMax][1]) iMax = i; });
+      tvaCentimes[iMax][1] += ecart;
+    }
+
+    const totalHT = htCentimes / 100;
+    const totalTTC = ttcCentimes / 100;
+    const groupesTVA = new Map<number, number>(tvaCentimes.map(([t, c]) => [t, c / 100]));
 
     // Débit client 411000
     lignes.push({

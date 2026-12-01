@@ -9,6 +9,20 @@ export const CATEGORIES_DEPENSE = [
   "Autre",
 ] as const;
 
+/**
+ * Ramène une catégorie à sa forme enregistrée en base.
+ * L'interface affiche « Main-d’œuvre » (apostrophe typographique, œ) alors que la
+ * base et l'API utilisent « Main-d'oeuvre » : les deux graphies sont acceptées.
+ * Retourne null si la catégorie est inconnue.
+ */
+export function normaliserCategorieDepense(valeur: unknown): (typeof CATEGORIES_DEPENSE)[number] | null {
+  if (typeof valeur !== "string") return null;
+  const propre = valeur.trim().replace(/[’‘]/g, "'").replace(/œ/gi, "oe");
+  return (CATEGORIES_DEPENSE as readonly string[]).includes(propre)
+    ? (propre as (typeof CATEGORIES_DEPENSE)[number])
+    : null;
+}
+
 export const TAUX_TVA_AUTORISES = [0, 5.5, 10, 20] as const;
 
 // Pas de jointure ici : on récupère les noms de chantiers séparément
@@ -131,13 +145,11 @@ export function parseDepenseBody(
     return { error: "La date de la dépense est obligatoire." };
   }
 
-  const categorie =
-    body.categorie === undefined ? "Autre" : body.categorie;
+  const categorie = normaliserCategorieDepense(
+    body.categorie === undefined ? "Autre" : body.categorie,
+  );
 
-  if (
-    typeof categorie !== "string" ||
-    !(CATEGORIES_DEPENSE as readonly string[]).includes(categorie)
-  ) {
+  if (categorie === null) {
     return { error: "Catégorie invalide." };
   }
 

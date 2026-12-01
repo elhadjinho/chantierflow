@@ -32,7 +32,7 @@ export async function POST (request: NextRequest){
     const supabase = await createClient();
 
     const { data,error} = await supabase.rpc("signer_devis", {
-        p_toekn: token,
+        p_token: token,
         p_nom: nom,
         p_ip: ip,
 

@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
   const ctx = await getAuthContext();
   if (isResponse(ctx)) return ctx.response;
 
-  const limite = await verifierLimite(ctx.supabase, ctx.organizationId, "clients");
+  const limite = await verifierLimite(ctx.supabase, ctx.organizationId, "devis");
   if (limite) return limite;
 
   if (ctx.role === "accountant") {
@@ -65,8 +65,21 @@ export async function POST(request: NextRequest) {
     console.error("Erreur numérotation devis :", numError?.code);
     return jsonError("Impossible de générer le numéro du devis.", 500);
   }
+  // Le chantier doit être résolu AVANT l'insertion pour être enregistré avec le devis.
   let chantierId: string | null = null;
   let chantierNom = "";
+
+  if (body.chantierId && isUuid(body.chantierId)) {
+    const { data: chantier } = await ctx.supabase
+      .from("chantiers")
+      .select("id, nom")
+      .eq("id", body.chantierId)
+      .eq("organization_id", ctx.organizationId)
+      .maybeSingle();
+    if (!chantier) return jsonError("Ce chantier n'existe pas.", 400);
+    chantierId = chantier.id as string;
+    chantierNom = chantier.nom as string;
+  }
 
   const { data, error } = await ctx.supabase
     .from("devis")
@@ -91,18 +104,6 @@ export async function POST(request: NextRequest) {
     return jsonError("Impossible de créer ce devis.", 400);
   }
 
-
-  if (body.chantierId && isUuid(body.chantierId)){
-    const { data: chantier} = await ctx.supabase
-      .from("chantiers")
-      .select("id, nom")
-      .eq("id", body.chantierId)
-      .eq("organization_id", ctx.organizationId)
-      .maybeSingle();
-    if(!chantier) return jsonError("Ce chantier n'existe pas.", 400);
-    chantierId = chantier.id as string;
-    chantierNom = chantier.nom as string;
-  }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return NextResponse.json({ devis: toDevis(data as any) }, { status: 201 });

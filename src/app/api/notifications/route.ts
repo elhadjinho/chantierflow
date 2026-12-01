@@ -24,8 +24,8 @@ export async function GET(){
     const { data: facturesRetard} = await ctx.supabase
         .from("factures")
         .select("id, numero, client:clients(nom), date_echeance")
-        .eq("organizations_id",ctx.organizationId)
-        .eq("statut", "A payer")
+        .eq("organization_id", ctx.organizationId)
+        .eq("statut", "À payer")
         .lt("date_echeance", aujd)
         .limit(5);
     
@@ -46,6 +46,7 @@ export async function GET(){
     }
 
     const il_y_a_30j = new Date(maintenant);
+    il_y_a_30j.setDate(il_y_a_30j.getDate() - 30);
     const { data: devisExpires } = await ctx.supabase
     .from("devis")
     .select("id, numero")
@@ -101,13 +102,13 @@ export async function GET(){
 
     const { data:stocksBas} = await ctx.supabase
         .from("materiaux")
-        .select("id, nom, quantite, seuil_alerte")
+        .select("id, nom, stock_actuel, seuil_alerte")
         .eq("organization_id", ctx.organizationId)
         .gt("seuil_alerte", 0)
         .limit(10);
     
     const alertesStock = (stocksBas ?? []).filter(
-        (m:any) => m.quantite <= m.seuil_alerte
+        (m:any) => Number(m.stock_actuel) <= Number(m.seuil_alerte)
     );
 
     if (alertesStock.length > 0){

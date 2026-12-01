@@ -4,6 +4,10 @@ Les migrations de ce dossier décrivent toute la base de ChantierFlow : tables, 
 
 > **Important — schéma reconstitué.** Il a été déduit du code de l'application (requêtes `.from()`, `.rpc()`, colonnes lues et écrites), **pas exporté depuis ta base de production**. Il a été testé sur un PostgreSQL 16 vierge (scénario complet : création d'entreprise, devis, signature, facture, paiement, stock, isolation entre entreprises), mais il peut différer de ce qui tourne réellement chez toi. Voir « Si la base existe déjà » ci-dessous.
 
+## Tests
+
+`supabase/tests/run.sh` rejoue les migrations sur un PostgreSQL vierge (avec un faux schéma `auth` : `stub_supabase.sql`) puis exécute `schema_test.sql`. Il tourne aussi dans la CI. Voir le README principal.
+
 ## Migrations
 
 | Fichier | Contenu |
@@ -79,18 +83,24 @@ Utilise le résultat de `db pull` comme source de vérité, et pioche dans ces m
 - **Authentication → URL Configuration** : ajouter `https://<ton-domaine>/auth/callback` (et `http://localhost:3000/auth/callback` en dev) aux *Redirect URLs*.
 - **Authentication → Providers** : activer e-mail/mot de passe (et la confirmation par e-mail si souhaitée).
 
-## À corriger dans le code (relevé pendant la reconstitution)
+## Corrections de code associées
 
-Ce sont des écarts entre le code et la base, repérés à la lecture. Les plus importants d'abord.
+Ces écarts entre le code et la base ont été relevés pendant la reconstitution, puis corrigés dans le dépôt :
 
-1. **Webhook Stripe** (`api/stripe/webhook/route.ts`) : il utilise le client Supabase *lié à la session*, or Stripe n'envoie pas de cookie. Avec RLS, les mises à jour du plan toucheront 0 ligne **sans erreur visible**. Il faut un client `service_role` (`createClient(url, SUPABASE_SERVICE_ROLE_KEY)`), comme dans `api/compte/supprimer`.
-2. **Pages publiques** (`api/devis/public`, `api/client/chantier`) : elles lisent les tables avec le client de session. Un visiteur non connecté ne verra rien avec RLS. Remplace les requêtes par `supabase.rpc("get_devis_public", { p_token })` / `supabase.rpc("get_chantier_public", { p_token })` (migration 4), ou utilise `service_role` côté serveur.
-3. **Signature de devis** (`api/devis/signer/route.ts`) : le paramètre est envoyé sous le nom `p_toekn` (faute de frappe). La fonction SQL attend `p_token`.
-4. **Notifications** (`api/notifications/route.ts`) : colonne `organizations_id` (→ `organization_id`), statut `"A payer"` (→ `"À payer"`), et `materiaux.quantite` n'existe pas (→ `stock_actuel`).
-5. **Relances** (`api/relances/route.ts`) : lit une table `parametres` (`nom_entreprise`, `email_contact`) qui n'existe pas ; utiliser `organization_settings` (`nom`, `email`).
-6. **Limites de plan** : `verifierLimite(..., "clients")` est appelé dans `api/devis` (devrait être `"devis"`), `api/chantiers` (`"chantiers"`) et `api/equipe` (`"organization_members"`).
-7. **Devis → chantier** (`api/devis/route.ts`) : le chantier est résolu *après* l'insertion du devis, donc `chantier_id` n'est jamais enregistré à la création.
-8. **Rôle « collaborateur »** (`api/equipe/route.ts`) : l'API accepte `collaborateur` alors que la base et le reste du code utilisent `collaborator`. `inviter_membre` convertit, mais mieux vaut unifier.
-9. **Checkout Stripe** écrit `stripe_customer_id` avec le client de l'utilisateur : à passer en `service_role`, puis retirer cette colonne du `grant update` dans la migration 3.
-10. `STATUTS_DEVIS` (`lib/api/documents.ts`) ne contient pas `Facturé`, que `convertir` écrit pourtant.
-11. `plans.ts` : le plan Pro affiche « 100 clients » mais la limite réelle est 120.
+- **Webhook Stripe** et **checkout** : ils utilisent maintenant un client `service_role` (`src/lib/supabase/admin.ts`). Avec RLS, le client lié à la session ne pouvait pas écrire l'abonnement. Une erreur d'écriture renvoie désormais 500 pour que Stripe réessaie.
+- **Pages publiques** (`api/devis/public`, `api/client/chantier`) : elles passent par `get_devis_public` / `get_chantier_public` (migration 4) au lieu de lire les tables.
+- **Signature de devis** : le paramètre `p_toekn` est devenu `p_token`.
+- **Notifications** : `organizations_id` → `organization_id`, `"A payer"` → `"À payer"`, `materiaux.quantite` → `stock_actuel`, et la limite de 30 jours des devis sans réponse est enfin calculée.
+- **Relances** : lisent `organization_settings` (la table `parametres` n'existe pas).
+- **Limites de plan** : `api/devis`, `api/chantiers` et `api/equipe` vérifient la bonne limite (elles comptaient les clients).
+- **Devis → chantier** : le chantier est résolu avant l'insertion, donc enregistré avec le devis.
+- **Rôle « collaborateur »** : l'API accepte les deux graphies et enregistre `collaborator` ; la valeur par défaut du formulaire d'invitation (`"collaborateurr"`) est corrigée.
+- `StatutDevis` inclut `Facturé`.
+- **Catégorie de dépense « Main-d’œuvre »** : l'interface l'envoyait avec une apostrophe typographique et un œ, l'API et la base attendent `Main-d'oeuvre`. La création était refusée et l'affichage retombait sur « Autre ». L'API accepte maintenant les deux graphies et l'export FEC utilise la bonne clé (compte 641000 au lieu de 628000).
+- **Export FEC** : les écritures de vente étaient déséquilibrées d'un centime sur certaines factures (arrondi par taux de TVA). Calcul refait en centimes entiers, avec un TTC identique à `factures.montant`.
+
+## Restant à surveiller
+
+- Numérotation : le compteur avance même si l'insertion échoue, d'où des trous possibles (voir plus haut).
+- `src/lib/plans.ts` est un doublon inutilisé de `src/lib/stripe.ts` (la version réellement importée, avec 100 clients pour le plan Pro). À supprimer pour éviter qu'ils divergent.
+- Les routes `devis/signer` et `devis/public` utilisent le client de session : elles fonctionnent pour un visiteur anonyme grâce aux fonctions SQL `signer_devis`, `get_devis_public` et à `grant execute … to anon`.

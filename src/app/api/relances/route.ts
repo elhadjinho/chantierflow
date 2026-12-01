@@ -31,10 +31,10 @@ export async function POST(request: NextRequest) {
  
   // Récupère les paramètres de l'organisation (nom, email expéditeur)
   const { data: params } = await ctx.supabase
-    .from("parametres")
-    .select("nom_entreprise, email_contact")
+    .from("organization_settings")
+    .select("nom, email")
     .eq("organization_id", ctx.organizationId)
-    .single();
+    .maybeSingle();
  
   const relancees: string[] = [];
   const ignorees: string[] = [];
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
           d'un montant de <strong>${new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(Number(facture.montant))}</strong>
           était due le ${new Date(facture.date_echeance as string).toLocaleDateString("fr-FR")}.</p>
           <p>Merci de bien vouloir procéder au règlement dans les meilleurs délais.</p>
-          <p>Cordialement,<br>${params?.nom_entreprise ?? "Votre prestataire"}</p>
+          <p>Cordialement,<br>${params?.nom || "Votre prestataire"}</p>
         `,
       });
  
@@ -91,5 +91,3 @@ export async function POST(request: NextRequest) {
   });
 }
  
-// ?? SQL à ajouter sur la table factures ??????????????????????????????????????
-// ALTER TABLE factures ADD COLUMN IF NOT EXISTS relance_envoyee_le date;

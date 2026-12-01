@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
 
   const ctx = await getAuthContext();
   if (isResponse(ctx)) return ctx.response;
-  const limite = await verifierLimite(ctx.supabase, ctx.organizationId, "clients");
+  const limite = await verifierLimite(ctx.supabase, ctx.organizationId, "chantiers");
   if (limite) return limite;
 
   if (ctx.role === "accountant") {

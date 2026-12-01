@@ -132,9 +132,12 @@ function afficherDate(valeur: string) {
 
 function normaliserCategorie(valeur: unknown): CategorieDepense {
   const categorie = String(valeur || "").trim();
-  return CATEGORIES.includes(categorie as CategorieDepense)
-    ? (categorie as CategorieDepense)
-    : "Autre";
+  if (CATEGORIES.includes(categorie as CategorieDepense)) {
+    return categorie as CategorieDepense;
+  }
+  // L'API enregistre « Main-d'oeuvre » (ASCII) ; l'interface affiche « Main-d’œuvre ».
+  if (/^main-d['’]?(oeuvre|œuvre)$/i.test(categorie)) return "Main-d’œuvre";
+  return "Autre";
 }
 
 function normaliserDepense(valeur: Depense): Depense {

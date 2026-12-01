@@ -46,13 +46,15 @@ export async function POST(request:NextRequest) {
         return jsonError("Adresse e-mail invalide.", 400);
     }
 
-    const role = typeof body.role === "string" ? body.role : "collaborateur";
-    if(!["admin", "manager", "accountant", "collaborateur"].includes(role)){
+    // L'interface envoie « collaborateur » ; la base utilise « collaborator ».
+    const roleBrut = typeof body.role === "string" ? body.role : "collaborator";
+    const role = roleBrut === "collaborateur" ? "collaborator" : roleBrut;
+    if(!["admin", "manager", "accountant", "collaborator"].includes(role)){
         return jsonError("Rôle invalide.",400);
     }
     const ctx = await getAuthContext();
     if(isResponse(ctx)) return ctx.response;
-    const limite = await verifierLimite(ctx.supabase,ctx.organizationId, "clients");
+    const limite = await verifierLimite(ctx.supabase, ctx.organizationId, "organization_members");
     if (limite) return limite;
 
     if(!["owner","admin"].includes(ctx.role)){

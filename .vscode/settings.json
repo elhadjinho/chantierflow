@@ -1,5 +1,8 @@
 {
     "workbench.preferredHighContrastColorTheme": "Red",
     "workbench.preferredHighContrastLightColorTheme": "Visual Studio Dark",
-    "workbench.preferredDarkColorTheme": "Red"
+    "workbench.preferredDarkColorTheme": "Red",
+    "json.schemaDownload.trustedDomains": {
+        "https://supabase.com/schemas/": true
+    }
 }

@@ -65,7 +65,7 @@ export default function EquipePage() {
 
   // Formulaire invitation
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState("collaborateurr");
+  const [role, setRole] = useState("collaborateur");
   const [envoi, setEnvoi] = useState(false);
   const [lienInvitation, setLienInvitation] = useState("");
 
