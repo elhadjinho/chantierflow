@@ -350,6 +350,9 @@ export default function FacturesPage() {
     try {
       const { jsPDF } = await import("jspdf");
       const pdf = new jsPDF();
+      // jsPDF/Helvetica gère mal l’espace fine insécable de fr-FR (U+202F).
+      const euroPDF = (montant: number) =>
+        euro(montant).replace(/[\u202F\u00A0]/g, " ");
 
       const lignes = Array.isArray(facture.lignes)
         ? facture.lignes
@@ -398,9 +401,9 @@ export default function FacturesPage() {
 
         pdf.text(designation, 20, y);
         pdf.text(String(ligne.quantite), 112, y);
-        pdf.text(euro(ligne.prixUnitaire), 137, y);
+        pdf.text(euroPDF(ligne.prixUnitaire), 137, y);
         pdf.text(
-          euro(ligne.quantite * ligne.prixUnitaire),
+          euroPDF(ligne.quantite * ligne.prixUnitaire),
           190,
           y,
           { align: "right" }
@@ -419,7 +422,7 @@ export default function FacturesPage() {
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(12);
       pdf.text(
-        `TOTAL FACTURE : ${euro(facture.montant)}`,
+        `TOTAL FACTURE : ${euroPDF(facture.montant)}`,
         190,
         y + 12,
         { align: "right" }
@@ -428,12 +431,12 @@ export default function FacturesPage() {
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(10);
       pdf.text(
-        `Montant regle : ${euro(facture.montantPaye)}`,
+        `Montant regle : ${euroPDF(facture.montantPaye)}`,
         20,
         y + 25
       );
       pdf.text(
-        `Reste a payer : ${euro(facture.reste)}`,
+        `Reste a payer : ${euroPDF(facture.reste)}`,
         20,
         y + 33
       );
