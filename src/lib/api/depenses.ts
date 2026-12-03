@@ -2,7 +2,7 @@ import { isUuid, optionalText } from "./context";
 
 export const CATEGORIES_DEPENSE = [
   "Matériaux",
-  "Main-d'oeuvre",
+  "Main-d’œuvre",
   "Transport",
   "Location de matériel",
   "Sous-traitance",
@@ -10,14 +10,15 @@ export const CATEGORIES_DEPENSE = [
 ] as const;
 
 /**
- * Ramène une catégorie à sa forme enregistrée en base.
- * L'interface affiche « Main-d’œuvre » (apostrophe typographique, œ) alors que la
- * base et l'API utilisent « Main-d'oeuvre » : les deux graphies sont acceptées.
+ * Ramène une catégorie à sa forme enregistrée en base : « Main-d’œuvre »
+ * (apostrophe typographique et œ, comme dans la contrainte CHECK de la table
+ * `depenses` et dans l'interface). Les graphies ASCII sont acceptées et converties.
  * Retourne null si la catégorie est inconnue.
  */
 export function normaliserCategorieDepense(valeur: unknown): (typeof CATEGORIES_DEPENSE)[number] | null {
   if (typeof valeur !== "string") return null;
-  const propre = valeur.trim().replace(/[’‘]/g, "'").replace(/œ/gi, "oe");
+  const propre = valeur.trim();
+  if (/^Main-d['’](oe|œ)uvre$/.test(propre)) return "Main-d’œuvre";
   return (CATEGORIES_DEPENSE as readonly string[]).includes(propre)
     ? (propre as (typeof CATEGORIES_DEPENSE)[number])
     : null;
@@ -119,7 +120,7 @@ export function parseDepenseBody(
     montantHt <= 0 ||
     montantHt > 100_000_000
   ) {
-    return { error: "Le montant HT doit être un nombre supérieur Ã  zéro." };
+    return { error: "Le montant HT doit être un nombre supérieur à zéro." };
   }
 
   const tauxBrut = body.tauxTva ?? body.taux_tva ?? 20;

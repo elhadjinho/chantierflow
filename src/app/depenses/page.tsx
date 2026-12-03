@@ -135,7 +135,7 @@ function normaliserCategorie(valeur: unknown): CategorieDepense {
   if (CATEGORIES.includes(categorie as CategorieDepense)) {
     return categorie as CategorieDepense;
   }
-  // L'API enregistre « Main-d'oeuvre » (ASCII) ; l'interface affiche « Main-d’œuvre ».
+  // Tolère une ancienne graphie ASCII ; la base enregistre « Main-d’œuvre ».
   if (/^main-d['’]?(oeuvre|œuvre)$/i.test(categorie)) return "Main-d’œuvre";
   return "Autre";
 }

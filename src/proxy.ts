@@ -65,6 +65,21 @@ export async function proxy(request: NextRequest) {
     return redirection;
   }
 
+  // Un utilisateur connecté peut ouvrir /connexion volontairement
+  // (par exemple pour changer de compte). On conserve la redirection de l'inscription.
+  if (connecte && pathname === "/inscription") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    url.search = "";
+
+    const redirection = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((cookie) => {
+      redirection.cookies.set(cookie);
+    });
+
+    return redirection;
+  }
+
   return response;
 }
 

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthContext, isResponse } from "../../../lib/api/context";
+import { chargerDelaiPaiement, estEnRetard } from "../../../lib/echeance";
  
 export async function GET() {
   const ctx = await getAuthContext();
@@ -30,7 +31,7 @@ export async function GET() {
   ] = await Promise.all([
     ctx.supabase
       .from("factures")
-      .select("id, montant, statut, date_echeance")
+      .select("id, montant, statut, date")
       .eq("organization_id", orgId),
  
     ctx.supabase
@@ -52,7 +53,7 @@ export async function GET() {
  
     ctx.supabase
       .from("devis")
-      .select("id, statut, montant")
+      .select("id, statut")
       .eq("organization_id", orgId),
  
     ctx.supabase
@@ -79,8 +80,10 @@ export async function GET() {
   const encaissementsPrec = somme(paiementsPrec);
   const depensesPrecTotal = somme(depensesPrec);
  
-  const facturesEnRetard = (facturesAll ?? []).filter(
-    (f) => f.statut === "À payer" && f.date_echeance && f.date_echeance < aujd
+  // Pas de colonne d'échéance en base : elle se calcule (date + délai des réglages).
+  const delaiPaiement = await chargerDelaiPaiement(ctx.supabase, orgId);
+  const facturesEnRetard = (facturesAll ?? []).filter((f) =>
+    estEnRetard({ statut: f.statut as string, date: f.date as string }, delaiPaiement, aujd),
   );
   const totalImpaye = (facturesAll ?? [])
     .filter((f) => f.statut === "À payer")

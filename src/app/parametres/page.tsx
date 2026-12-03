@@ -526,7 +526,7 @@ export default function ParametresPage() {
             {sectionActive === "entreprise" && (
               <Zone
                 titre="Identité de l'entreprise"
-                description="Ces informations serviront Ã  identifier votre entreprise dans Enit."
+                description="Ces informations serviront à identifier votre entreprise dans Enit."
               >
                 <div className="grid gap-5 sm:grid-cols-2">
                   <Champ

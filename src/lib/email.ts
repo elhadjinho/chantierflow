@@ -61,10 +61,10 @@ export function htmlInvitation(params: {
           <tr>
             <td style="padding:40px 32px;">
               <h2 style="margin:0 0 16px;color:#0F172A;font-size:20px;">
-                Vous avez été invité Ã  rejoindre une équipe
+                Vous avez été invité à rejoindre une équipe
               </h2>
               <p style="margin:0 0 8px;color:#475569;font-size:15px;">
-                <strong>${params.nomEntreprise}</strong> vous invite Ã  rejoindre
+                <strong>${params.nomEntreprise}</strong> vous invite à rejoindre
                 son espace Enit en tant que
                 <strong>${roles[params.role] ?? params.role}</strong>.
               </p>

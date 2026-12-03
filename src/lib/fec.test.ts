@@ -166,7 +166,7 @@ describe("genererFEC — encaissements et achats", () => {
   });
 
   it.each([
-    ["Matériaux", "601000"], ["Main-d'oeuvre", "641000"], ["Transport", "624000"],
+    ["Matériaux", "601000"], ["Main-d’œuvre", "641000"], ["Transport", "624000"],
     ["Location de matériel", "613000"], ["Sous-traitance", "611000"], ["Autre", "628000"],
   ])("impute la catégorie « %s » au compte %s", (categorie, compte) => {
     const { lignes } = fec({

@@ -69,7 +69,7 @@ const LIBELLES_MODE: Record<string, string> = {
 
 const COMPTES_CHARGE: Record<string, string> = {
   "Matériaux":          "601000",
-  "Main-d'oeuvre":       "641000",
+  "Main-d’œuvre":       "641000",
   "Transport":          "624000",
   "Location de matériel": "613000",
   "Sous-traitance":     "611000",
@@ -78,7 +78,7 @@ const COMPTES_CHARGE: Record<string, string> = {
 
 const LIBELLES_CHARGE: Record<string, string> = {
   "Matériaux":          "Achats matériaux",
-  "Main-d'oeuvre":       "Charges de personnel",
+  "Main-d’œuvre":       "Charges de personnel",
   "Transport":          "Transport",
   "Location de matériel": "Locations",
   "Sous-traitance":     "Sous-traitance",

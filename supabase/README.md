@@ -1,106 +1,96 @@
 # Base de données Supabase
 
-Les migrations de ce dossier décrivent toute la base de ChantierFlow : tables, fonctions SQL, sécurité (RLS).
+La **base de production (projet MonSaas) est la référence**. Ce dossier la décrit et la corrige :
 
-> **Important — schéma reconstitué.** Il a été déduit du code de l'application (requêtes `.from()`, `.rpc()`, colonnes lues et écrites), **pas exporté depuis ta base de production**. Il a été testé sur un PostgreSQL 16 vierge (scénario complet : création d'entreprise, devis, signature, facture, paiement, stock, isolation entre entreprises), mais il peut différer de ce qui tourne réellement chez toi. Voir « Si la base existe déjà » ci-dessous.
-
-## Tests
-
-`supabase/tests/run.sh` rejoue les migrations sur un PostgreSQL vierge (avec un faux schéma `auth` : `stub_supabase.sql`) puis exécute `schema_test.sql`. Il tourne aussi dans la CI. Voir le README principal.
-
-## Migrations
-
-| Fichier | Contenu |
+| Fichier | Rôle |
 |---|---|
-| `20261130000001_schema.sql` | Tables, contraintes, index |
-| `20261130000002_functions.sql` | Triggers et fonctions SQL appelées par l'app (`create_organization`, `signer_devis`, `enregistrer_paiement`…) |
-| `20261130000003_rls.sql` | Row Level Security, droits par colonne, droits d'exécution |
-| `20261130000004_public_token_access.sql` | `get_devis_public` et `get_chantier_public` pour les pages ouvertes sans compte (**nécessite un petit changement de code**, voir plus bas) |
+| `migrations/20261201000001_baseline_prod.sql` | Reproduction de la production au 1er décembre 2026 (tables, contraintes, politiques RLS, triggers, fonctions), **défauts compris**. À ne **pas** exécuter sur la production : on le marque comme appliqué (voir plus bas). Sur une base vierge, il sert de point de départ. |
+| `migrations/20261201000002_alignement.sql` | Corrections de sécurité et de fonctionnement, **à appliquer sur la production**. Détail dans [`COMPARAISON_PROD.md`](COMPARAISON_PROD.md). |
+| `tests/` | Tests SQL (voir plus bas). |
 
 ## Modèle de données
 
-Chaque table métier porte un `organization_id` : une entreprise = un espace isolé. Un utilisateur y accède via `organization_members` (rôle : `owner`, `admin`, `manager`, `accountant`, `collaborator`).
+Chaque table métier porte un `organization_id` : une entreprise = un espace isolé. Un utilisateur y accède via `organization_members` (rôles : `owner`, `admin`, `manager`, `accountant`, `collaborator`) ; un compte ne peut posséder qu'**une** entreprise.
 
 ```
-organizations ─┬─ organization_members (user ↔ entreprise + rôle)
-               ├─ organization_settings (1 ligne : coordonnées, banque, mentions légales)
+organizations ─┬─ organization_members (user ↔ entreprise + rôle)   profiles (nom, 1 ligne par utilisateur)
+               ├─ organization_settings (1 ligne : coordonnées, banque, délai de paiement…)
                ├─ invitations
                ├─ clients ─┬─ chantiers ─┬─ depenses
                │           │             ├─ pointages
                │           │             └─ mouvements_stock
                │           └─ devis ──► factures ─┬─ paiements
-               │                                  └─ avoirs
+               │                                  ├─ avoirs
+               │                                  └─ acomptes (non utilisés par l'app)
                ├─ materiaux ── mouvements_stock
-               ├─ document_counters (DEV-0001, FAC-0001, AV-0001)
+               ├─ document_counters (numérotation annuelle)
                └─ activity_logs
-profiles (1 ligne par utilisateur Auth, créée automatiquement)
 ```
 
-Points à connaître :
+Règles à connaître :
 
-- `devis.lignes` / `factures.lignes` / `avoirs.lignes` : tableau JSON `[{ id, designation, quantite, prixUnitaire, tauxTVA }]`.
-- `devis.montant` et `factures.montant` sont **TTC et calculés par trigger** depuis les lignes : ne pas les écrire à la main.
-- `factures.client_nom`, `factures.devis_numero`, `pointages.user_nom`, `pointages.chantier_nom` sont des copies dénormalisées remplies par trigger.
-- L'échéance d'une facture (`date_echeance`) = date + `organization_settings.delai_paiement` (30 jours par défaut).
-- Les factures ne sont **pas supprimables** (aucune politique `delete`), conformément à l'obligation de conservation.
-- Le plan d'abonnement (`organizations.plan`, `plan_statut`…) n'est modifiable que par la clé `service_role` (webhook Stripe).
-- `create_organization` ouvre un **essai de 14 jours** aux limites du plan Pro (la durée n'est écrite nulle part dans le code : à ajuster si besoin).
-- La numérotation avance même si l'insertion qui suit échoue : des **trous de numéros** sont possibles. Pour une facturation strictement continue (obligation française), il faudra l'attribuer au moment de la validation.
+- **Multi-entreprise renforcé** : les clés étrangères sont composites `(id, organization_id)`, ce qui empêche de relier des données de deux entreprises.
+- **Numéros** : `DEV-2026-0001`, `FAC-2026-0001`… Le compteur repart à 1 chaque année (colonne `year`). Il avance même si l'insertion qui suit échoue : des trous sont possibles.
+- **Facture créée par la base** : accepter un devis (en cliquant ou par signature du client) crée automatiquement sa facture, une seule par devis, **au montant TTC**. Il n'existe volontairement aucune politique INSERT sur `factures`.
+- **Factures immuables** : le trigger `trg_factures_only_statut` n'autorise que le changement de statut (et de quelques champs de suivi) ; aucune suppression possible.
+- **Pas de colonne d'échéance** : elle se calcule (`date` de la facture + `organization_settings.delai_paiement`, soit `src/lib/echeance.ts`).
+- **Les noms** des membres viennent de `profiles` (`organization_members` n'a pas de nom) ; `pointages.user_nom` et `chantier_nom` sont enregistrés à la création.
+- **Abonnement** (`organizations.plan`, `plan_statut`, `stripe_*`, `essai_termine_le`) : seul le serveur (clé `service_role`) peut l'écrire. Une entreprise nouvellement créée a 14 jours d'essai (valeur par défaut de la colonne).
+- `devis.lignes` / `factures.lignes` : tableau JSON `[{ id, designation, quantite, prixUnitaire, tauxTVA }]`.
+- Les suppressions d'un client, d'un chantier ou d'une facture qui a des documents liés sont refusées (clés `RESTRICT`). `supprimer_mon_compte()` supprime les tables dans le bon ordre.
 
-## Appliquer les migrations
+## Appliquer sur la production (MonSaas)
 
-### Nouvelle base (ou base locale)
+**Avant tout** : déployez d'abord le code (le webhook Stripe et la route de paiement doivent utiliser la clé `service_role`, et les pages publiques les nouvelles fonctions), puis faites une sauvegarde (Supabase → Database → Backups ; sans sauvegarde automatique sur votre offre, exportez au moins les tables en CSV depuis le Table Editor).
 
 ```bash
-npm i -g supabase            # ou : brew install supabase/tap/supabase
-supabase init                # une seule fois : crée supabase/config.toml
-supabase start               # base locale (Docker requis)
-supabase db reset            # rejoue toutes les migrations
+npx supabase login
+npx supabase link --project-ref ursnazvoadudhligxpmm
+# 1. Le baseline décrit une base qui existe déjà : on le déclare appliqué, sans l'exécuter.
+npx supabase migration repair --status applied 20261201000001
+# 2. Voir ce qui sera appliqué, puis l'appliquer (seule l'alignement est en attente).
+npx supabase db push --dry-run
+npx supabase db push
 ```
 
-Pour un projet Supabase hébergé :
+Aucun Docker n'est nécessaire pour ces commandes. Ensuite, vérifiez depuis l'application : page **/diagnostic** (tout doit être vert), signature d'un devis de test depuis une fenêtre privée, création d'un matériau en catégorie « Matériaux », entrée de stock.
+
+### Factures déjà créées au montant HT
+
+Avant la correction, la facture générée à l'acceptation d'un devis avait pour montant le total **HT** (TVA oubliée). La migration corrige les nouvelles factures ; elle **ne modifie pas** les anciennes (les factures sont immuables). Pour les repérer (lecture seule) :
+
+```sql
+select f.numero, f.montant as montant_enregistre,
+       (select round(sum((l->>'quantite')::numeric * (l->>'prixUnitaire')::numeric
+                         * (1 + coalesce((l->>'tauxTVA')::numeric, 20) / 100)), 2)
+          from jsonb_array_elements(f.lignes) l) as ttc_attendu
+from public.factures f
+where f.montant is distinct from
+      (select round(sum((l->>'quantite')::numeric * (l->>'prixUnitaire')::numeric
+                        * (1 + coalesce((l->>'tauxTVA')::numeric, 20) / 100)), 2)
+         from jsonb_array_elements(f.lignes) l);
+```
+
+S'il y en a, ne corrigez rien sans en parler à votre comptable : les paiements déjà enregistrés se comparent à ce montant.
+
+## Tests SQL
+
+`tests/run.sh` reconstruit la base sur un PostgreSQL **vierge** (faux schéma `auth` : `stub_supabase.sql`), applique le baseline, vérifie que les défauts de production existent (`pre_alignement_test.sql`), applique l'alignement, puis vérifie tout (`schema_test.sql`, une centaine de contrôles : numérotation, TTC, signature sans compte, paiements, stocks, équipe, isolation entre entreprises, abonnement protégé, suppression de compte, droits d'exécution). Il tourne dans la CI.
 
 ```bash
-supabase login
-supabase link --project-ref <ref-du-projet>
-supabase db push
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres bash supabase/tests/run.sh
 ```
 
-### Si la base existe déjà
+⚠ Le script **vide la base visée** : jamais sur un vrai projet Supabase.
 
-Ne lance pas `db push` à l'aveugle : les `create table` échoueront (ou pire, divergeront).
-
-```bash
-supabase link --project-ref <ref-du-projet>
-supabase db pull             # exporte le schéma RÉEL dans une migration
-supabase db diff             # compare avec ces fichiers
-```
-
-Utilise le résultat de `db pull` comme source de vérité, et pioche dans ces migrations ce qui manque (surtout les fonctions SQL et les politiques RLS).
-
-## Réglages Supabase à faire dans le tableau de bord
+## Réglages dans le tableau de bord Supabase
 
 - **Authentication → URL Configuration** : ajouter `https://<ton-domaine>/auth/callback` (et `http://localhost:3000/auth/callback` en dev) aux *Redirect URLs*.
-- **Authentication → Providers** : activer e-mail/mot de passe (et la confirmation par e-mail si souhaitée).
+- **Authentication → Providers** : e-mail / mot de passe (confirmation par e-mail si souhaitée).
 
-## Corrections de code associées
+## Reste à surveiller
 
-Ces écarts entre le code et la base ont été relevés pendant la reconstitution, puis corrigés dans le dépôt :
-
-- **Webhook Stripe** et **checkout** : ils utilisent maintenant un client `service_role` (`src/lib/supabase/admin.ts`). Avec RLS, le client lié à la session ne pouvait pas écrire l'abonnement. Une erreur d'écriture renvoie désormais 500 pour que Stripe réessaie.
-- **Pages publiques** (`api/devis/public`, `api/client/chantier`) : elles passent par `get_devis_public` / `get_chantier_public` (migration 4) au lieu de lire les tables.
-- **Signature de devis** : le paramètre `p_toekn` est devenu `p_token`.
-- **Notifications** : `organizations_id` → `organization_id`, `"A payer"` → `"À payer"`, `materiaux.quantite` → `stock_actuel`, et la limite de 30 jours des devis sans réponse est enfin calculée.
-- **Relances** : lisent `organization_settings` (la table `parametres` n'existe pas).
-- **Limites de plan** : `api/devis`, `api/chantiers` et `api/equipe` vérifient la bonne limite (elles comptaient les clients).
-- **Devis → chantier** : le chantier est résolu avant l'insertion, donc enregistré avec le devis.
-- **Rôle « collaborateur »** : l'API accepte les deux graphies et enregistre `collaborator` ; la valeur par défaut du formulaire d'invitation (`"collaborateurr"`) est corrigée.
-- `StatutDevis` inclut `Facturé`.
-- **Catégorie de dépense « Main-d’œuvre »** : l'interface l'envoyait avec une apostrophe typographique et un œ, l'API et la base attendent `Main-d'oeuvre`. La création était refusée et l'affichage retombait sur « Autre ». L'API accepte maintenant les deux graphies et l'export FEC utilise la bonne clé (compte 641000 au lieu de 628000).
-- **Export FEC** : les écritures de vente étaient déséquilibrées d'un centime sur certaines factures (arrondi par taux de TVA). Calcul refait en centimes entiers, avec un TTC identique à `factures.montant`.
-
-## Restant à surveiller
-
-- Numérotation : le compteur avance même si l'insertion échoue, d'où des trous possibles (voir plus haut).
-- `src/lib/plans.ts` est un doublon inutilisé de `src/lib/stripe.ts` (la version réellement importée, avec 100 clients pour le plan Pro). À supprimer pour éviter qu'ils divergent.
-- Les routes `devis/signer` et `devis/public` utilisent le client de session : elles fonctionnent pour un visiteur anonyme grâce aux fonctions SQL `signer_devis`, `get_devis_public` et à `grant execute … to anon`.
+- La limite de factures du plan gratuit n'est pas appliquée quand la facture naît à la signature d'un client (la création est faite par la base, sans passer par l'application).
+- Obligation légale : les factures doivent être conservées 10 ans. `supprimer_mon_compte()` supprime les factures de l'entreprise avec elle ; à valider selon votre politique de conservation.
+- La production contient des doublons sans effet (index, contraintes UNIQUE, triggers `updated_at`, fonctions `is_organization_member` / `chantierflow_set_updated_at`). Ils ne sont pas retirés ici.
+- Les nouvelles tables créées plus tard reçoivent, par défaut sous Supabase, des droits pour `anon` : pensez à les retirer (`revoke all on public.<table> from anon`).

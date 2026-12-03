@@ -1,3 +1,4 @@
+import { nomsMembres } from "../../../lib/api/membres";
 import { NextResponse, type NextRequest } from "next/server";
 import {
   getAuthContext,
@@ -39,17 +40,7 @@ export async function GET() {
   if (isResponse(ctx)) return ctx.response;
  
   // Récupère les membres pour mapper user_id → nom
-  const { data: membres } = await ctx.supabase
-    .from("organization_members")
-    .select("user_id, full_name")
-    .eq("organization_id", ctx.organizationId);
- 
-  const membresMap = new Map<string, string>(
-    (membres ?? []).map((m: { user_id: string; full_name: string | null }) => [
-      m.user_id,
-      m.full_name ?? m.user_id,
-    ])
-  );
+  const membresMap = await nomsMembres(ctx.supabase, ctx.organizationId);
  
   const { data, error } = await ctx.supabase
     .from("pointages")
@@ -103,12 +94,16 @@ export async function POST(request: NextRequest) {
  
   if (!chantier) return jsonError("Chantier introuvable.", 404);
  
+  const membresMap = await nomsMembres(ctx.supabase, ctx.organizationId, [targetUserId]);
+
   const { data, error } = await ctx.supabase
     .from("pointages")
     .insert({
       organization_id: ctx.organizationId,
       chantier_id:     body.chantierId,
+      chantier_nom:    chantier.nom as string,
       user_id:         targetUserId,
+      user_nom:        membresMap.get(targetUserId) ?? "Membre",
       date:            body.date,
       heures,
       taux_horaire:    tauxHoraire,
@@ -123,16 +118,6 @@ export async function POST(request: NextRequest) {
     console.error("Erreur création pointage :", error.code, error.message);
     return jsonError("Impossible d'enregistrer ce pointage.", 500);
   }
- 
-  // Récupère le nom du membre pour la réponse
-  const { data: membre } = await ctx.supabase
-    .from("organization_members")
-    .select("full_name")
-    .eq("organization_id", ctx.organizationId)
-    .eq("user_id", targetUserId)
-    .maybeSingle();
- 
-  const membresMap = new Map([[targetUserId, membre?.full_name ?? targetUserId]]);
  
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return NextResponse.json({ pointage: toPointage(data as any, membresMap) }, { status: 201 });

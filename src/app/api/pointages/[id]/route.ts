@@ -1,3 +1,4 @@
+import { nomsMembres } from "../../../../lib/api/membres";
 import { NextResponse, type NextRequest } from "next/server";
 import {
   getAuthContext,
@@ -36,13 +37,8 @@ function toPointage(r: any, userNom: string) {
 }
  
 async function getUserNom(ctx: AuthContext, userId: string): Promise<string> {
-  const { data } = await ctx.supabase
-    .from("organization_members")
-    .select("full_name")
-    .eq("organization_id", ctx.organizationId)
-    .eq("user_id", userId)
-    .maybeSingle();
-  return data?.full_name ?? userId;
+  const noms = await nomsMembres(ctx.supabase, ctx.organizationId, [userId]);
+  return noms.get(userId) ?? "Membre";
 }
  
 export async function PATCH(

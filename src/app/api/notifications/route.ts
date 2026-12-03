@@ -3,6 +3,7 @@ import { getAuthContext, isResponse } from "../../../lib/api/context";
 
 import {PLANS, type NomPlan } from "../../../lib/stripe";
 import { stocksSousSeuil } from "../../../lib/notifications";
+import { chargerDelaiPaiement, estEnRetard } from "../../../lib/echeance";
 
 export async function GET(){
     const ctx = await getAuthContext();
@@ -22,13 +23,16 @@ export async function GET(){
 
     const aujd = maintenant.toISOString().split("T")[0];
 
-    const { data: facturesRetard} = await ctx.supabase
+    // Pas de colonne d'échéance en base : elle se calcule (date + délai des réglages).
+    const delaiPaiement = await chargerDelaiPaiement(ctx.supabase, ctx.organizationId);
+    const { data: facturesImpayees } = await ctx.supabase
         .from("factures")
-        .select("id, numero, client:clients(nom), date_echeance")
+        .select("id, numero, date, statut, client:clients(nom)")
         .eq("organization_id", ctx.organizationId)
-        .eq("statut", "À payer")
-        .lt("date_echeance", aujd)
-        .limit(5);
+        .in("statut", ["À payer", "En retard"]);
+    const facturesRetard = (facturesImpayees ?? [])
+        .filter((f) => estEnRetard({ statut: f.statut as string, date: f.date as string }, delaiPaiement, aujd))
+        .slice(0, 5);
     
     for(const f of facturesRetard ??[]) {
         const client = (Array.isArray(f.client) ? f.client[0] : f.client) as { nom?: string } | null | undefined;

@@ -75,7 +75,7 @@ export function verifierSchema(r: SchemaDiagnostic | null): Check[] {
   if (!r) {
     return [{
       label: "Base de données", statut: "erreur",
-      detail: "Contrôle impossible : appliquez la migration 20261130000005_diagnostic.sql",
+      detail: "Contrôle impossible : appliquez la migration 20261201000002_alignement.sql (fonction diagnostic_schema)",
     }];
   }
   const tables = r.tables_manquantes ?? [];

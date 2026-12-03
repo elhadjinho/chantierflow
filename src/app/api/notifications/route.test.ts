@@ -38,7 +38,7 @@ describe("GET /api/notifications", () => {
   });
 
   it("signale les factures en retard avec le nom du client", async () => {
-    etat.resultats.factures = { data: [{ id: "f1", numero: "FAC-0001", client: { nom: "Dupont" } }] };
+    etat.resultats.factures = { data: [{ id: "f1", numero: "FAC-0001", date: "2020-01-01", statut: "À payer", client: { nom: "Dupont" } }] };
     const [n] = await lire();
     expect(n).toMatchObject({ id: "facture-retard-f1", type: "facture_en_retard" });
     expect(n.message).toContain("FAC-0001");
@@ -46,8 +46,19 @@ describe("GET /api/notifications", () => {
   });
 
   it("accepte la jointure client renvoyée sous forme de tableau", async () => {
-    etat.resultats.factures = { data: [{ id: "f1", numero: "FAC-1", client: [{ nom: "Martin" }] }] };
+    etat.resultats.factures = { data: [{ id: "f1", numero: "FAC-1", date: "2020-01-01", statut: "À payer", client: [{ nom: "Martin" }] }] };
     expect((await lire())[0].message).toContain("Martin");
+  });
+
+  it("ne signale pas une facture dont l'échéance n'est pas dépassée", async () => {
+    const aujourdhui = new Date().toISOString().slice(0, 10);
+    etat.resultats.factures = { data: [{ id: "f1", numero: "FAC-9", date: aujourdhui, statut: "À payer", client: { nom: "X" } }] };
+    expect((await lire()).some((x) => x.type === "facture_en_retard")).toBe(false);
+  });
+
+  it("ne signale pas une facture déjà payée", async () => {
+    etat.resultats.factures = { data: [{ id: "f1", numero: "FAC-9", date: "2020-01-01", statut: "Payée", client: { nom: "X" } }] };
+    expect((await lire()).some((x) => x.type === "facture_en_retard")).toBe(false);
   });
 
   it("annonce le vrai nombre de devis sans réponse (pas seulement 3)", async () => {

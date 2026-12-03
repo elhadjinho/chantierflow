@@ -49,16 +49,11 @@ cp .env.example .env.local     # puis remplis les valeurs (voir ci-dessous)
 
 ### Base de données
 
-Applique les migrations du dossier [`supabase/`](supabase/README.md) :
+La base de production (Supabase, projet MonSaas) est la référence : le dossier [`supabase/`](supabase/README.md) la décrit (`baseline`) et contient les corrections à lui appliquer (`alignement`). **Ne lancez pas `supabase db push` à l'aveugle** : suivez la procédure de [`supabase/README.md`](supabase/README.md) (marquer le baseline comme appliqué, puis pousser l'alignement), et lisez [`supabase/COMPARAISON_PROD.md`](supabase/COMPARAISON_PROD.md) pour les défauts constatés.
 
-```bash
-supabase link --project-ref <ref-du-projet>
-supabase db push
-```
+Pour une base **neuve** (autre projet Supabase), appliquez les deux migrations dans l'ordre.
 
-> Si ton projet Supabase contient déjà des tables, lis d'abord [`supabase/README.md`](supabase/README.md) : le schéma fourni a été reconstitué à partir du code, il faut le comparer à ta base avec `supabase db pull`.
-
-Dans le tableau de bord Supabase, ajoute `http://localhost:3000/auth/callback` (et l'URL de production) dans **Authentication → URL Configuration → Redirect URLs**.
+Dans le tableau de bord Supabase, ajoutez `http://localhost:3000/auth/callback` (et l'URL de production) dans **Authentication → URL Configuration → Redirect URLs**.
 
 ### Lancer
 
@@ -157,7 +152,7 @@ npm test            # tests unitaires (Vitest)
 ## Tests et intégration continue
 
 - **Tests unitaires** (`src/**/*.test.ts`, Vitest) : validation des lignes de devis, limites de plan, export FEC (équilibre débit/crédit au centime), catégories de dépenses, limitation de fréquence.
-- **Tests SQL** (`supabase/tests/`) : rejouent les migrations sur un PostgreSQL vierge puis vérifient numérotation, totaux, signature publique, paiements, stocks, invitations, isolation entre entreprises et protection de l'abonnement. En local, sur une base **jetable** :
+- **Tests SQL** (`supabase/tests/`) : reconstruisent la base de production sur un PostgreSQL vierge, vérifient que ses défauts existent, appliquent les corrections, puis contrôlent numérotation, totaux TTC, signature sans compte, paiements, stocks, équipe, isolation entre entreprises, protection de l'abonnement et suppression de compte. En local, sur une base **jetable** :
   ```bash
   DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres bash supabase/tests/run.sh
   ```

@@ -2,6 +2,7 @@
  
 import { NextResponse } from "next/server";
 import { getAuthContext, isResponse, jsonError } from "../../../lib/api/context";
+import { chargerDelaiPaiement, dateEcheance, estEnRetard } from "../../../lib/echeance";
 import { envoyerEmail } from "../../../lib/email";
  
 export async function POST() {
@@ -19,15 +20,20 @@ export async function POST() {
   const { data: factures, error } = await ctx.supabase
     .from("factures")
     .select(`
-      id, numero, montant, date_echeance,
+      id, numero, montant, date, statut,
       client:clients(nom, email),
       relance_envoyee_le
     `)
     .eq("organization_id", ctx.organizationId)
-    .eq("statut", "À payer")
-    .lt("date_echeance", aujd);
+    .in("statut", ["À payer", "En retard"]);
  
   if (error) return jsonError("Impossible de charger les factures.", 500);
+
+  // Pas de colonne d'échéance en base : elle se calcule (date + délai des réglages).
+  const delaiPaiement = await chargerDelaiPaiement(ctx.supabase, ctx.organizationId);
+  const facturesEnRetard = (factures ?? []).filter((f) =>
+    estEnRetard({ statut: f.statut as string, date: f.date as string }, delaiPaiement, aujd),
+  );
  
   // Récupère les paramètres de l'organisation (nom, email expéditeur)
   const { data: params } = await ctx.supabase
@@ -39,7 +45,7 @@ export async function POST() {
   const relancees: string[] = [];
   const ignorees: string[] = [];
  
-  for (const facture of factures ?? []) {
+  for (const facture of facturesEnRetard) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const client = facture.client as any;
  
@@ -67,7 +73,7 @@ export async function POST() {
           <p>Bonjour ${client.nom},</p>
           <p>Nous vous rappelons que la facture <strong>${facture.numero}</strong>
           d'un montant de <strong>${new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(Number(facture.montant))}</strong>
-          était due le ${new Date(facture.date_echeance as string).toLocaleDateString("fr-FR")}.</p>
+          était due le ${new Date(dateEcheance(facture.date as string, delaiPaiement)).toLocaleDateString("fr-FR")}.</p>
           <p>Merci de bien vouloir procéder au règlement dans les meilleurs délais.</p>
           <p>Cordialement,<br>${params?.nom || "Votre prestataire"}</p>
         `,

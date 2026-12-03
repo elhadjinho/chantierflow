@@ -6,11 +6,15 @@ describe("normaliserCategorieDepense", () => {
     for (const c of CATEGORIES_DEPENSE) expect(normaliserCategorieDepense(c)).toBe(c);
   });
 
-  // Régression : l'interface envoie « Main-d’œuvre », la base attend « Main-d'oeuvre ».
-  it("accepte la graphie typographique envoyée par l'interface", () => {
-    expect(normaliserCategorieDepense("Main-d’œuvre")).toBe("Main-d'oeuvre");
-    expect(normaliserCategorieDepense("Main-d'œuvre")).toBe("Main-d'oeuvre");
-    expect(normaliserCategorieDepense("  Main-d’oeuvre ")).toBe("Main-d'oeuvre");
+  // La contrainte CHECK de la base et l'interface utilisent « Main-d’œuvre » (apostrophe typographique).
+  it("garde la graphie de la base : « Main-d’œuvre »", () => {
+    expect(normaliserCategorieDepense("Main-d’œuvre")).toBe("Main-d’œuvre");
+  });
+
+  it("convertit les graphies ASCII vers celle de la base", () => {
+    expect(normaliserCategorieDepense("Main-d'oeuvre")).toBe("Main-d’œuvre");
+    expect(normaliserCategorieDepense("Main-d'œuvre")).toBe("Main-d’œuvre");
+    expect(normaliserCategorieDepense("  Main-d’oeuvre ")).toBe("Main-d’œuvre");
   });
 
   it.each(["", "Inconnue", "main-d'oeuvre", null, undefined, 42])("refuse %j", (v) => {
