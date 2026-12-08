@@ -12,6 +12,7 @@ Interface en français. Multi-entreprises : chaque entreprise dispose d'un espac
 | **Chantiers** | Suivi du budget, de l'avancement (0–100 %) et du statut, planning |
 | **Devis** | Lignes avec TVA (0 / 5,5 / 10 / 20 %), PDF, envoi par e-mail, **signature en ligne** par le client via un lien, conversion en facture en un clic |
 | **Factures** | Numérotation automatique, échéances, relances par e-mail, PDF |
+| **Acomptes & situations** | Demande de paiement partiel sur une facture (en % ou en € HT, avec TVA), plafonnée au solde restant ; encaissement qui enregistre le paiement sur la facture ; PDF « facture d'acompte » / « situation de travaux » avec récapitulatif (reste à facturer) |
 | **Avoirs & paiements** | Avoirs plafonnés au montant de la facture, paiements partiels ou soldés (le statut passe à « Payée » automatiquement) |
 | **Dépenses** | Par chantier et par catégorie, avec HT / TVA / TTC |
 | **Pointage** | Saisie des heures par chantier et par salarié, taux horaire |
@@ -151,7 +152,7 @@ npm test            # tests unitaires (Vitest)
 
 ## Tests et intégration continue
 
-- **Tests unitaires** (`src/**/*.test.ts`, Vitest) : validation des lignes de devis, limites de plan, export FEC (équilibre débit/crédit au centime), catégories de dépenses, limitation de fréquence.
+- **Tests unitaires et d'interface** (`src/**/*.test.ts(x)`, Vitest ; les écrans sont testés dans un navigateur simulé) : validation des lignes de devis, limites de plan, export FEC (équilibre débit/crédit au centime), acomptes et situations (calculs, routes API, écran), notifications, catégories de dépenses.
 - **Tests SQL** (`supabase/tests/`) : reconstruisent la base de production sur un PostgreSQL vierge, vérifient que ses défauts existent, appliquent les corrections, puis contrôlent numérotation, totaux TTC, signature sans compte, paiements, stocks, équipe, isolation entre entreprises, protection de l'abonnement et suppression de compte. En local, sur une base **jetable** :
   ```bash
   DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres bash supabase/tests/run.sh

@@ -55,6 +55,10 @@ type DocumentPDFProps = {
   statut?: string;
   dateEcheance?: string;
   montant?: number;
+  /** Titre imposé (ex. « FACTURE D'ACOMPTE ») à la place de FACTURE / DEVIS. */
+  titre?: string;
+  /** Lignes de récapitulatif affichées sous les totaux (facture de référence, reste à facturer…). */
+  recapitulatif?: { libelle: string; valeur: string }[];
 };
 
 const PARAMETRES_DEFAUT: ParametresEntreprise = {
@@ -154,6 +158,8 @@ export default function DocumentPDF({
   statut,
   dateEcheance,
   montant,
+  titre: titreImpose,
+  recapitulatif,
 }: DocumentPDFProps) {
   const [generation, setGeneration] = useState(false);
 
@@ -206,7 +212,13 @@ export default function DocumentPDF({
     
 
       const estFacture = type === "facture";
-      const titre = estFacture ? "FACTURE" : "DEVIS";
+      const titre = titreImpose ?? (estFacture ? "FACTURE" : "DEVIS");
+      const recapHTML = (recapitulatif ?? [])
+        .map(
+          (ligne) =>
+            `<div style="display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid #E2E8F0"><span>${echapperHTML(ligne.libelle)}</span><strong>${echapperHTML(ligne.valeur)}</strong></div>`
+        )
+        .join("");
 
       const lignesHTML = lignesSecurisees
           .map((ligne) => {
@@ -672,6 +684,17 @@ export default function DocumentPDF({
                 </div>
               </div>
             </div>
+
+            ${
+              recapHTML
+                ? `
+                  <section class="section">
+                    <div class="section-title">Récapitulatif de l'opération</div>
+                    ${recapHTML}
+                  </section>
+                `
+                : ""
+            }
 
             ${
               conditionsPaiement

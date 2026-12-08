@@ -6,6 +6,7 @@ La **base de production (projet MonSaas) est la référence**. Ce dossier la dé
 |---|---|
 | `migrations/20261201000001_baseline_prod.sql` | Reproduction de la production au 1er décembre 2026 (tables, contraintes, politiques RLS, triggers, fonctions), **défauts compris**. À ne **pas** exécuter sur la production : on le marque comme appliqué (voir plus bas). Sur une base vierge, il sert de point de départ. |
 | `migrations/20261201000002_alignement.sql` | Corrections de sécurité et de fonctionnement, **à appliquer sur la production**. Détail dans [`COMPARAISON_PROD.md`](COMPARAISON_PROD.md). |
+| `migrations/20261206000001_acomptes.sql` | Acomptes et situations de travaux : lien paiement → acompte, fonction `payer_acompte`, nouvel ordre de suppression de compte. Relançable sans erreur. |
 | `tests/` | Tests SQL (voir plus bas). |
 
 ## Modèle de données
@@ -32,6 +33,7 @@ Règles à connaître :
 - **Multi-entreprise renforcé** : les clés étrangères sont composites `(id, organization_id)`, ce qui empêche de relier des données de deux entreprises.
 - **Numéros** : `DEV-2026-0001`, `FAC-2026-0001`… Le compteur repart à 1 chaque année (colonne `year`). Il avance même si l'insertion qui suit échoue : des trous sont possibles.
 - **Facture créée par la base** : accepter un devis (en cliquant ou par signature du client) crée automatiquement sa facture, une seule par devis, **au montant TTC**. Il n'existe volontairement aucune politique INSERT sur `factures`.
+- **Acomptes et situations** : un acompte (ou une situation de travaux) est une demande de paiement partiel rattachée à une facture, numérotée `AC-AAAA-0001`. La somme des acomptes ne peut pas dépasser le montant de la facture. L'encaisser (`payer_acompte`) enregistre un paiement sur la facture (relié par `paiements.acompte_id`) et passe l'acompte à « Payé » : le reste à payer de la facture reste toujours exact. Un acompte encaissé ne peut plus être supprimé.
 - **Factures immuables** : le trigger `trg_factures_only_statut` n'autorise que le changement de statut (et de quelques champs de suivi) ; aucune suppression possible.
 - **Pas de colonne d'échéance** : elle se calcule (`date` de la facture + `organization_settings.delai_paiement`, soit `src/lib/echeance.ts`).
 - **Les noms** des membres viennent de `profiles` (`organization_members` n'a pas de nom) ; `pointages.user_nom` et `chantier_nom` sont enregistrés à la création.

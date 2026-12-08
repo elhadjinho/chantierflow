@@ -1,6 +1,7 @@
 "use client";
  
 import { useState, useRef, useEffect } from "react";
+import { Bell } from "lucide-react";
 import { useNotifications, type Notification } from "../hooks/useNotifications";
  
 const ICONES: Record<string, string> = {
@@ -34,7 +35,7 @@ export default function NotificationBell() {
         className="relative rounded-xl p-2 text-[#475569] hover:bg-[#F1F5F9] transition"
         aria-label="Notifications"
       >
-        <span className="text-xl">??</span>
+        <Bell className="h-5 w-5" aria-hidden="true" />
         {nonLus > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
             {nonLus > 9 ? "9+" : nonLus}

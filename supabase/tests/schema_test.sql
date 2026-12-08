@@ -102,6 +102,41 @@ select tests.raises(format('select public.enregistrer_paiement(%L, 1, current_da
 select tests.raises(format('insert into public.paiements (organization_id, facture_id, montant, date) values (%L, %L, 1, current_date)', :'org', :'fac'), 'row-level security');
 select tests.eq((select created_by from public.paiements limit 1), :'A'::uuid, 'paiement : auteur enregistré');
 
+-- ---- Acomptes et situations de travaux ----------------------------------------------------------
+select public.next_document_number(:'org', 'DEV') as num3 \gset
+insert into public.devis (organization_id, numero, client_id, lignes)
+  values (:'org', :'num3', :'cli', '[{"designation":"Toiture","quantite":1,"prixUnitaire":1000,"tauxTVA":20}]')
+  returning id as dev3 \gset
+select public.changer_statut_devis(:'dev3', 'Envoyé');
+select public.changer_statut_devis(:'dev3', 'Accepté');
+select id as fac3 from public.factures where devis_id = :'dev3' \gset
+select tests.eq((select montant from public.factures where id = :'fac3'), 1200.00::numeric, 'acomptes : facture de 1 200 € TTC');
+
+select public.creer_acompte(:'fac3', 'Acompte', 'Acompte de 30 %', 300, 20, 30) as ac1 \gset
+select tests.eq((select numero from public.acomptes where id = :'ac1'), 'AC-' || :'yr' || '-0001', 'acompte numéroté AC-AAAA-0001');
+select tests.eq((select montant_ttc from public.acomptes where id = :'ac1'), 360.00::numeric, 'acompte : 300 HT + 20 % = 360 TTC');
+select tests.eq((select statut from public.acomptes where id = :'ac1'), 'À payer', 'acompte : statut initial « À payer »');
+select tests.raises(format('select public.creer_acompte(%L, %L, %L, 900, 20)', :'fac3', 'Situation', 'trop'), 'dépasse le solde restant');
+select tests.raises(format('select public.creer_acompte(%L, %L, %L, 100, 7)', :'fac3', 'Acompte', 'tva'), 'TVA invalide');
+select public.creer_acompte(:'fac3', 'Situation', 'Situation n°1', 500, 20) as ac2 \gset
+
+select tests.raises(format('select public.payer_acompte(%L, current_date, %L)', :'ac1', 'Troc'), 'paiements_mode_check');
+select tests.eq((select statut from public.acomptes where id = :'ac1'), 'À payer', 'un paiement refusé laisse l''acompte « À payer »');
+select public.payer_acompte(:'ac1', current_date, 'Virement', 'AC1') as pay1 \gset
+select tests.eq((select statut from public.acomptes where id = :'ac1'), 'Payé', 'acompte encaissé : « Payé »');
+select tests.eq((select acompte_id from public.paiements where id = :'pay1'), :'ac1'::uuid, 'le paiement est relié à son acompte');
+select tests.eq((select montant from public.paiements where id = :'pay1'), 360.00::numeric, 'le paiement vaut le TTC de l''acompte');
+select tests.eq((select statut from public.factures where id = :'fac3'), 'À payer', 'la facture n''est pas encore soldée');
+select tests.raises(format('select public.payer_acompte(%L, current_date)', :'ac1'), 'déjà réglé');
+select tests.raises(format('delete from public.acomptes where id = %L', :'ac1'), 'foreign key');
+delete from public.acomptes where id = :'ac2';
+select tests.eq((select count(*) from public.acomptes where id = :'ac2'), 0::bigint, 'un acompte non encaissé peut être supprimé');
+
+select public.creer_acompte(:'fac3', 'Situation', 'Solde des travaux', 700, 20) as ac3 \gset
+select public.payer_acompte(:'ac3', current_date, 'Chèque');
+select tests.eq((select statut from public.factures where id = :'fac3'), 'Payée', 'acomptes réglés = facture « Payée »');
+select tests.raises(format('select public.creer_acompte(%L, %L, %L, 10, 20)', :'fac3', 'Acompte', 'x'), 'dépasse le solde restant');
+
 -- ---- Stocks ---------------------------------------------------------------------------------------
 insert into public.materiaux (organization_id, reference, nom, categorie, unite)
   values (:'org', 'CIM-1', 'Ciment', 'Matériaux', 'unité') returning id as mat \gset
@@ -153,7 +188,7 @@ select tests.login(:'B', 'bob@x.fr');
 select tests.raises(format('select public.accepter_invitation(%L)', :'tok1'), 'introuvable');
 select public.accepter_invitation(:'tok2');
 select tests.raises(format('select public.accepter_invitation(%L)', :'tok2'), 'déjà');
-select tests.eq((select count(*) from public.devis), 1::bigint, 'le nouveau membre voit les devis');
+select tests.eq((select count(*) from public.devis), 2::bigint, 'le nouveau membre voit les devis');
 select tests.raises('update public.organizations set plan = ''business''', 'permission denied');
 select tests.raises(format('select public.inviter_membre(%L, %L, %L)', :'org', 'z@x.fr', 'admin'), 'propriétaire ou un administrateur');
 delete from public.organization_members where user_id = :'A';
@@ -207,6 +242,9 @@ select public.inviter_membre(:'org', 'carl@x.fr', 'collaborator');
 select token as tokc from public.invitations where email = 'carl@x.fr' \gset
 select tests.login(:'C', 'carl@x.fr');
 select public.accepter_invitation(:'tokc');
+-- Un collaborateur ne crée ni n'encaisse d'acompte.
+select tests.raises(format('select public.creer_acompte(%L, %L, %L, 10, 20)', :'fac3', 'Acompte', 'x'), 'Accès refusé');
+select tests.raises(format('select public.payer_acompte(%L, current_date)', :'ac1'), 'Accès refusé');
 insert into public.pointages (organization_id, chantier_id, user_id, user_nom, date, heures)
   values (:'org', :'ch', :'C', 'Carl Autre', current_date, 2);
 insert into public.activity_logs (organization_id, user_id, user_name, action) values (:'org', :'C', 'Carl', 'test');

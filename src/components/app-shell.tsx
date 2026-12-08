@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import NotificationBell from "./NotificationBell";
-import { Activity, BarChart3, CalendarDays, ClipboardList, CreditCard, FileText, HardHat, LayoutDashboard, Menu, Package, RotateCcw, Settings, Users, Wallet, X, UserRound, Wrench, Clock3 } from "lucide-react";
+import { Activity, BarChart3, CalendarDays, ClipboardList, CreditCard, FileText, HardHat, LayoutDashboard, Menu, Package, Percent, RotateCcw, Settings, Users, Wallet, X, UserRound, Wrench, Clock3 } from "lucide-react";
 
 type EspaceTravail = {
   organization: { id: string; name: string; sector: string };
@@ -21,6 +21,7 @@ const navigation = [
   { href: "/clients", label: "Clients", icon: Users, group: "Gestion" },
   { href: "/devis", label: "Devis", icon: ClipboardList, group: "Gestion" },
   { href: "/factures", label: "Factures", icon: FileText, group: "Gestion" },
+  { href: "/acomptes", label: "Acomptes", icon: Percent, group: "Gestion" },
   { href: "/avoirs", label: "Avoirs", icon: RotateCcw, group: "Gestion" },
   { href: "/paiements", label: "Paiements", icon: CreditCard, group: "Gestion" },
   { href: "/depenses", label: "Dépenses", icon: Wallet, group: "Gestion" },
