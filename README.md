@@ -21,6 +21,7 @@ Interface en français. Multi-entreprises : chaque entreprise dispose d'un espac
 | **Portail client** | Lien public en lecture seule : avancement, heures, factures (selon ce que l'entreprise choisit de partager) |
 | **Comptabilité** | Export Excel et export **FEC** (fichier des écritures comptables) |
 | **Abonnement** | Plans Gratuit / Pro / Business via Stripe, essai à la création de l'entreprise |
+| **Rentabilité** | Marge réelle par chantier (facturé HT − dépenses HT − main-d'œuvre), budget consommé face à l'avancement, alertes (perte, marge faible, budget dépassé, heures sans taux horaire), tri des chantiers à traiter en premier |
 | **Suivi** | Tableau de bord, rapports, journal d'activité, notifications |
 
 ## Stack
@@ -114,6 +115,8 @@ D'après les routes API (la base ajoute un second verrou via RLS) :
 | Inviter / retirer des membres | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Modifier les paramètres de l'entreprise | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Pointer les heures d'un autre membre | ✅ | ✅ | ✅ | ❌ | ❌ |
+| Créer et encaisser des acomptes | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Consulter la rentabilité des chantiers | ✅ | ✅ | ✅ | ✅ | ❌ |
 
 ## Structure du projet
 

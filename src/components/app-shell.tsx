@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import NotificationBell from "./NotificationBell";
-import { Activity, BarChart3, CalendarDays, ClipboardList, CreditCard, FileText, HardHat, LayoutDashboard, Menu, Package, Percent, RotateCcw, Settings, Users, Wallet, X, UserRound, Wrench, Clock3 } from "lucide-react";
+import { Activity, BarChart3, CalendarDays, ClipboardList, CreditCard, FileText, HardHat, LayoutDashboard, Menu, Package, Percent, RotateCcw, TrendingUp, Settings, Users, Wallet, X, UserRound, Wrench, Clock3 } from "lucide-react";
 
 type EspaceTravail = {
   organization: { id: string; name: string; sector: string };
@@ -28,6 +28,7 @@ const navigation = [
   { href: "/stocks", label: "Stocks", icon: Package, group: "Gestion" },
   { href: "/equipe", label: "Équipe", icon: UserRound, group: "Équipe" },
   { href: "/pointage", label: "Pointage", icon: Clock3, group: "Équipe" },
+  { href: "/rentabilite", label: "Rentabilité", icon: TrendingUp, group: "Pilotage" },
   { href: "/rapports", label: "Rapports financiers", icon: BarChart3, group: "Pilotage" },
   { href: "/abonnement", label: "Abonnement", icon: CreditCard, group: "Compte" },
   { href: "/parametres", label: "Paramètres", icon: Settings, group: "Compte" },
