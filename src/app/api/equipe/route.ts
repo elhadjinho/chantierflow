@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthContext, isResponse, jsonError, readJsonObject } from "../../../lib/api/context";
 import { messageRpc } from "../../../lib/api/documents";
-import { verifierLimite } from "../../../lib/api/limites";
 export async function GET() {
   const ctx = await getAuthContext();
   if (isResponse(ctx)) return ctx.response;
@@ -53,8 +52,6 @@ export async function POST(request:NextRequest) {
     }
     const ctx = await getAuthContext();
     if(isResponse(ctx)) return ctx.response;
-    const limite = await verifierLimite(ctx.supabase, ctx.organizationId, "organization_members");
-    if (limite) return limite;
 
     if(!["owner","admin"].includes(ctx.role)){
         return jsonError("Seul un propriétaire ou un administrateur peut inviter des membres", 400)

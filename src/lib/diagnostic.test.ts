@@ -8,12 +8,6 @@ const complet = {
   NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-secret",
   SUPABASE_SERVICE_ROLE_KEY: "service-role-secret",
-  STRIPE_SECRET_KEY: "sk_live_secret",
-  STRIPE_WEBHOOK_SECRET: "whsec_secret",
-  STRIPE_PRICE_PRO_MONTHLY: "price_1",
-  STRIPE_PRICE_PRO_YEARLY: "price_2",
-  STRIPE_PRICE_BUSINESS_MONTHLY: "price_3",
-  STRIPE_PRICE_BUSINESS_YEARLY: "price_4",
   RESEND_API_KEY: "re_secret",
   RESEND_FROM: "ChantierFlow <noreply@exemple.fr>",
   NEXT_PUBLIC_APP_URL: "https://app.exemple.fr",
@@ -21,44 +15,37 @@ const complet = {
 
 describe("verifierEnvironnement", () => {
   it("tout est ok avec une configuration complète", () => {
-    const checks = verifierEnvironnement(complet, true);
-    expect(checks.map((c) => c.statut)).toEqual(["ok", "ok", "ok", "ok"]);
+    const checks = verifierEnvironnement(complet);
+    expect(checks.map((c) => c.statut)).toEqual(["ok", "ok", "ok"]);
   });
 
   // La page est visible par un administrateur : aucune valeur ne doit fuiter.
   it("ne révèle jamais la valeur d'une variable", () => {
-    const texte = JSON.stringify(verifierEnvironnement(complet, true));
-    for (const secret of ["anon-secret", "service-role-secret", "sk_live_secret", "whsec_secret", "re_secret", "price_1"]) {
+    const texte = JSON.stringify(verifierEnvironnement(complet));
+    for (const secret of ["anon-secret", "service-role-secret", "re_secret"]) {
       expect(texte).not.toContain(secret);
     }
   });
 
   it("nomme les variables manquantes", () => {
-    const reste = sans(complet, "STRIPE_WEBHOOK_SECRET", "RESEND_API_KEY");
-    const checks = verifierEnvironnement(reste, true);
-    expect(checks.find((c) => c.label === "Stripe")).toMatchObject({ statut: "erreur", detail: expect.stringContaining("STRIPE_WEBHOOK_SECRET") });
+    const reste = sans(complet, "RESEND_API_KEY");
+    const checks = verifierEnvironnement(reste);
     expect(checks.find((c) => c.label.startsWith("Resend"))).toMatchObject({ statut: "erreur", detail: expect.stringContaining("RESEND_API_KEY") });
   });
 
   it("traite une valeur vide comme manquante", () => {
-    const checks = verifierEnvironnement({ ...complet, SUPABASE_SERVICE_ROLE_KEY: "  " }, true);
+    const checks = verifierEnvironnement({ ...complet, SUPABASE_SERVICE_ROLE_KEY: "  " });
     expect(checks[0]).toMatchObject({ statut: "erreur", detail: expect.stringContaining("SUPABASE_SERVICE_ROLE_KEY") });
   });
 
   it("accepte la clé publique « publishable » à la place de la clé anon", () => {
     const reste = sans(complet, "NEXT_PUBLIC_SUPABASE_ANON_KEY");
-    expect(verifierEnvironnement({ ...reste, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "pk" }, true)[0].statut).toBe("ok");
-    expect(verifierEnvironnement(reste, true)[0].statut).toBe("erreur");
-  });
-
-  it("avertit d'une clé Stripe de test en production uniquement", () => {
-    const test = { ...complet, STRIPE_SECRET_KEY: "sk_test_abc" };
-    expect(verifierEnvironnement(test, true).find((c) => c.label === "Stripe")?.statut).toBe("warning");
-    expect(verifierEnvironnement(test, false).find((c) => c.label === "Stripe")?.statut).toBe("ok");
+    expect(verifierEnvironnement({ ...reste, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "pk" })[0].statut).toBe("ok");
+    expect(verifierEnvironnement(reste)[0].statut).toBe("erreur");
   });
 
   it("avertit si l'URL n'est pas en HTTPS", () => {
-    const url = (u: string) => verifierEnvironnement({ ...complet, NEXT_PUBLIC_APP_URL: u }, true).at(-1)!;
+    const url = (u: string) => verifierEnvironnement({ ...complet, NEXT_PUBLIC_APP_URL: u }).at(-1)!;
     expect(url("http://localhost:3000").statut).toBe("warning");
     expect(url("https://app.exemple.fr").statut).toBe("ok");
     expect(url("").statut).toBe("erreur");

@@ -29,7 +29,7 @@ export async function GET() {
     .maybeSingle();
   checks.push(verifierParametres(parametres));
 
-  checks.push(...verifierEnvironnement(process.env, process.env.NODE_ENV === "production"));
+  checks.push(...verifierEnvironnement(process.env));
 
   const { data: schema, error } = await ctx.supabase.rpc("diagnostic_schema");
   if (error) console.error("Erreur diagnostic_schema :", error.code);

@@ -1,6 +1,6 @@
 // Client Supabase avec la clé service_role : CONTOURNE la sécurité (RLS).
 // À utiliser uniquement côté serveur, pour des tâches sans session utilisateur
-// (webhook Stripe) ou réservées au système (écriture de l'abonnement).
+// ou réservées au système.
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 
