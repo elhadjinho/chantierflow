@@ -26,7 +26,7 @@ type Notif = { id: string; type: string; message: string };
 const lire = async () => ((await (await GET()).json()) as { notifications: Notif[] }).notifications;
 
 beforeEach(() => {
-  etat.resultats = { organizations: { data: { plan: "business" } } };
+  etat.resultats = {};
 });
 
 describe("GET /api/notifications", () => {
@@ -82,19 +82,5 @@ describe("GET /api/notifications", () => {
     };
     const n = (await lire()).find((x) => x.type === "stock_bas");
     expect(n?.message).toContain("8 matériau(x)");
-  });
-
-  it("prévient quand la limite du plan gratuit approche (80 %)", async () => {
-    etat.resultats.organizations = { data: { plan: "gratuit" } };
-    etat.resultats.clients = { count: 4 };   // 4/5 clients
-    etat.resultats.chantiers = { count: 1 };
-    const n = await lire();
-    expect(n.map((x) => x.id)).toContain("limite-clients");
-    expect(n.map((x) => x.id)).not.toContain("limite-chantiers");
-  });
-
-  it("ne prévient jamais pour le plan business (illimité)", async () => {
-    etat.resultats.clients = { count: 99999 };
-    expect((await lire()).some((x) => x.type === "limite_plan")).toBe(false);
   });
 });

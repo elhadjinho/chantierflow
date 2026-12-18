@@ -8,7 +8,7 @@ type Env = Record<string, string | undefined>;
 
 const manquantes = (env: Env, noms: string[]) => noms.filter((n) => !env[n]?.trim());
 
-export function verifierEnvironnement(env: Env, production: boolean): Check[] {
+export function verifierEnvironnement(env: Env): Check[] {
   const checks: Check[] = [];
 
   const supabase = manquantes(env, ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]);
@@ -20,19 +20,6 @@ export function verifierEnvironnement(env: Env, production: boolean): Check[] {
       ? { label: "Supabase (clés)", statut: "ok", detail: "URL, clé publique et clé serveur renseignées" }
       : { label: "Supabase (clés)", statut: "erreur", detail: `Manquant : ${supabase.join(", ")}` },
   );
-
-  const stripe = manquantes(env, [
-    "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET",
-    "STRIPE_PRICE_PRO_MONTHLY", "STRIPE_PRICE_PRO_YEARLY",
-    "STRIPE_PRICE_BUSINESS_MONTHLY", "STRIPE_PRICE_BUSINESS_YEARLY",
-  ]);
-  if (stripe.length > 0) {
-    checks.push({ label: "Stripe", statut: "erreur", detail: `Manquant : ${stripe.join(", ")}` });
-  } else if (production && env.STRIPE_SECRET_KEY?.startsWith("sk_test_")) {
-    checks.push({ label: "Stripe", statut: "warning", detail: "Clé en mode TEST en production (sk_test_…)" });
-  } else {
-    checks.push({ label: "Stripe", statut: "ok", detail: "Clés, secret de webhook et 4 prix renseignés" });
-  }
 
   const resend = manquantes(env, ["RESEND_API_KEY", "RESEND_FROM"]);
   checks.push(

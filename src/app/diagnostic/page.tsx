@@ -117,16 +117,12 @@ export default function DiagnosticPage() {
           </h2>
           <div className="space-y-3 text-sm">
             {[
-              { fait: false, label: "Passer les clés Stripe en mode live (sk_live_... et pk_live_...)" },
               { fait: false, label: "Vérifier votre domaine sur Resend et mettre à jour RESEND_FROM" },
               { fait: false, label: "Mettre NEXT_PUBLIC_APP_URL avec votre vrai domaine (https://...)" },
-              { fait: false, label: "Configurer le webhook Stripe en production avec la bonne URL" },
-              { fait: false, label: "Vérifier les 4 événements Stripe (checkout.session.completed, subscription.updated/deleted, invoice.payment_failed)" },
-              { fait: false, label: "Tester un paiement Stripe en mode live avec une vraie carte" },
               { fait: false, label: "Remplir les [champs] dans les pages légales (SIRET, adresse, médiateur)" },
               { fait: false, label: "Activer les sauvegardes automatiques dans Supabase (Settings → Backups)" },
               { fait: false, label: "Vérifier que SUPABASE_SERVICE_ROLE_KEY est bien dans les variables d'environnement Vercel" },
-              { fait: false, label: "Faire un test complet : inscription → devis → signature → facture → paiement → export FEC" },
+              { fait: false, label: "Faire un test complet : inscription → devis → signature → facture → export FEC" },
             ].map((item, i) => (
               <ChecklistItem key={i} label={item.label} />
             ))}
@@ -143,12 +139,6 @@ export default function DiagnosticPage() {
               ["NEXT_PUBLIC_SUPABASE_URL",             "obligatoire"],
               ["NEXT_PUBLIC_SUPABASE_ANON_KEY", "obligatoire"],
               ["SUPABASE_SERVICE_ROLE_KEY",            "obligatoire"],
-              ["STRIPE_SECRET_KEY",                    "obligatoire"],
-              ["STRIPE_WEBHOOK_SECRET",                "obligatoire"],
-              ["STRIPE_PRICE_PRO_MONTHLY",             "obligatoire"],
-              ["STRIPE_PRICE_PRO_YEARLY",              "obligatoire"],
-              ["STRIPE_PRICE_BUSINESS_MONTHLY",        "obligatoire"],
-              ["STRIPE_PRICE_BUSINESS_YEARLY",         "obligatoire"],
               ["RESEND_API_KEY",                       "obligatoire"],
               ["RESEND_FROM",                          "obligatoire"],
               ["NEXT_PUBLIC_APP_URL",                  "obligatoire"],
@@ -175,8 +165,6 @@ export default function DiagnosticPage() {
             <li>2. Importez le projet sur <strong>vercel.com</strong>.</li>
             <li>3. Ajoutez toutes les variables d&apos;environnement dans Settings → Environment Variables.</li>
             <li>4. Déployez. Vercel détecte Next.js automatiquement.</li>
-            <li>5. Dans Stripe, ajoutez <code>https://votre-domaine.com/api/stripe/webhook</code> comme endpoint.</li>
-            <li>6. Copiez le Webhook Signing Secret dans <code>STRIPE_WEBHOOK_SECRET</code>.</li>
           </ol>
         </div>
 

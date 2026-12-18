@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthContext, isResponse } from "../../../lib/api/context";
 
-import {PLANS, type NomPlan } from "../../../lib/stripe";
 import { stocksSousSeuil } from "../../../lib/notifications";
 import { chargerDelaiPaiement, estEnRetard } from "../../../lib/echeance";
 
@@ -73,38 +72,6 @@ export async function GET(){
         });
 
     }
-    const { data: org } = await ctx.supabase
-        .from("organizations")
-        .select("plan")
-        .eq("id", ctx.organizationId)
-        .single();
-    const plan = ((org?.plan as string) ?? "gratuit") as NomPlan;
-    const limitesCounts: Array<{ table: string; limite: number; label: string; lien: string }> = [
-        { table: "clients", limite: PLANS[plan].limites.clients, label: "clients", lien: "/clients" },
-        { table: "chantiers", limite: PLANS[plan].limites.chantiers, label: "chantiers", lien: "/chantiers" },
-    ];
-
-    for ( const {table, limite, label} of limitesCounts){
-        if(limite === Infinity) continue;
-        const { count } = await ctx.supabase
-            .from(table)
-            .select("id", {count: "exact", head:true})
-            .eq("organization_id", ctx.organizationId);
-        
-        if (count !== null && count/ limite >= 0.8) {
-            notifications.push({
-                id: `limite-${table}`,
-                type: "limite_plan",
-                titre: "Limite plan approchée",
-                message: `Vous avez utilisé ${count}/${limite} ${label}. Pensez à passer à un plan supérieur.`,
-                lu: false,
-                lien: "/abonnement",
-                createdAt: maintenant.toISOString(),
-
-            });
-        }
-    }
-
     const { data:stocksBas} = await ctx.supabase
         .from("materiaux")
         .select("id, nom, stock_actuel, seuil_alerte")

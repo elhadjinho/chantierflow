@@ -5,7 +5,7 @@ const store = new Map<string, { count: number; reset: number }>();
  * Retourne true si la requête est autorisée, false si elle est bloquée.
  *
  * Usage dans une route API :
- *   const autorisee = rateLimit(`stripe-checkout:${userId}`, 5, 60_000);
+ *   const autorisee = rateLimit(`invitation:${userId}`, 5, 60_000);
  *   if (!autorisee) return jsonError("Trop de requêtes.", 429);
  */
 export function rateLimit(cle: string, limite: number, fenetreMs: number): boolean {

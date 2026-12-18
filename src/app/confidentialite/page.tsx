@@ -37,10 +37,6 @@ export default function ConfidentialitePage() {
               Enit agit en tant que sous-traitant au sens du RGPD.
             </Li>
             <Li>
-              <strong>Données de paiement :</strong> gérées exclusivement par Stripe.
-              Enit ne stocke jamais de numéro de carte bancaire.
-            </Li>
-            <Li>
               <strong>Données techniques :</strong> adresse IP, navigateur, logs de connexion.
               Base légale : intérêt légitime (sécurité).
             </Li>
@@ -60,7 +56,6 @@ export default function ConfidentialitePage() {
               {[
                 ["Supabase", "Base de données, authentification", "Allemagne (UE)"],
                 ["Vercel", "Hébergement de l'application", "États-Unis"],
-                ["Stripe", "Paiements en ligne", "États-Unis"],
                 ["Resend", "Envoi d'e-mails transactionnels", "États-Unis"],
               ].map(([s, r, l]) => (
                 <tr key={s}>
@@ -72,7 +67,7 @@ export default function ConfidentialitePage() {
             </tbody>
           </table>
           <p className="mt-3 text-xs text-[#94A3B8]">
-            Les transferts hors UE (Vercel, Stripe, Resend) sont encadrés
+            Les transferts hors UE (Vercel, Resend) sont encadrés
             par les clauses contractuelles types de la Commission européenne.
           </p>
         </Section>
