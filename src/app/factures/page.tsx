@@ -1,6 +1,7 @@
 
 "use client";
 
+import DocumentPDF from "../../components/document-pdf";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
@@ -342,115 +343,6 @@ export default function FacturesPage() {
         error instanceof Error
           ? error.message
           : "Impossible d'enregistrer le changement de statut."
-      );
-    }
-  }
-
-  async function telechargerPDF(facture: FactureAvecSolde) {
-    try {
-      const { jsPDF } = await import("jspdf");
-      const pdf = new jsPDF();
-
-      const lignes = Array.isArray(facture.lignes)
-        ? facture.lignes
-        : [];
-
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(22);
-      pdf.text("CHANTIERFLOW", 20, 22);
-
-      pdf.setFontSize(17);
-      pdf.text("FACTURE", 20, 36);
-
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(11);
-      pdf.text(`Numero : ${facture.numero}`, 20, 50);
-      pdf.text(`Devis d'origine : ${facture.devisNumero}`, 20, 58);
-      pdf.text(`Client : ${facture.clientNom}`, 20, 66);
-      pdf.text(`Date : ${formaterDate(facture.date)}`, 20, 74);
-      pdf.text(`Statut : ${facture.statutAffiche}`, 20, 82);
-
-      let y = 100;
-
-      pdf.setFont("helvetica", "bold");
-      pdf.text("Prestation", 20, y);
-      pdf.text("Qte", 112, y);
-      pdf.text("Prix unitaire", 137, y);
-      pdf.text("Total", 190, y, { align: "right" });
-      pdf.line(20, y + 4, 190, y + 4);
-
-      y += 13;
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(10);
-
-      for (const ligne of lignes) {
-        const designation = pdf.splitTextToSize(
-          ligne.designation,
-          82
-        );
-
-        const hauteur = Math.max(10, designation.length * 5);
-
-        if (y + hauteur > 265) {
-          pdf.addPage();
-          y = 20;
-        }
-
-        pdf.text(designation, 20, y);
-        pdf.text(String(ligne.quantite), 112, y);
-        pdf.text(euro(ligne.prixUnitaire), 137, y);
-        pdf.text(
-          euro(ligne.quantite * ligne.prixUnitaire),
-          190,
-          y,
-          { align: "right" }
-        );
-
-        y += hauteur + 4;
-      }
-
-      if (y + 55 > 280) {
-        pdf.addPage();
-        y = 25;
-      }
-
-      pdf.line(20, y, 190, y);
-
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(12);
-      pdf.text(
-        `TOTAL FACTURE : ${euro(facture.montant)}`,
-        190,
-        y + 12,
-        { align: "right" }
-      );
-
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(10);
-      pdf.text(
-        `Montant regle : ${euro(facture.montantPaye)}`,
-        20,
-        y + 25
-      );
-      pdf.text(
-        `Reste a payer : ${euro(facture.reste)}`,
-        20,
-        y + 33
-      );
-
-      pdf.setFontSize(9);
-      pdf.text(
-        "Montant hors taxes eventuelles. TVA non calculee.",
-        20,
-        Math.min(y + 45, 290)
-      );
-
-      pdf.save(`${facture.numero}.pdf`);
-    } catch (error) {
-      console.error("Erreur de génération du PDF :", error);
-
-      window.alert(
-        "Impossible de générer le PDF. Vérifiez l'installation de jspdf."
       );
     }
   }
@@ -851,14 +743,16 @@ export default function FacturesPage() {
                         </p>
                       )}
 
-                      <button
-                        type="button"
-                        onClick={() => telechargerPDF(facture)}
-                        className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#1E293B] focus:outline-none focus:ring-4 focus:ring-[#94A3B8]/50"
-                      >
-                        <span aria-hidden="true">↓</span>
-                        Télécharger le PDF
-                      </button>
+                      <DocumentPDF
+                        type="facture"
+                        numero={facture.numero}
+                        date={facture.date}
+                        clientNom={facture.clientNom}
+                        lignes={facture.lignes.map((ligne, index) => ({ ...ligne, id: ligne.id ?? index + 1 }))}
+                        statut={facture.statutAffiche}
+                        montantPaye={facture.montantPaye}
+                        resteAPayer={facture.reste}
+                      />
 
                       {facture.statut !== "Payée" && (
                         <button

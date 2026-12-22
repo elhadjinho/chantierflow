@@ -65,6 +65,7 @@ Ces champs sont encore entre crochets dans le code :
 - [ ] Faire relire les CGV et la politique de confidentialité par un juriste : ce sont des modèles.
 - [ ] RGPD : tenir un registre des traitements et vérifier les accords de sous-traitance (DPA) avec Supabase, Vercel, Stripe et Resend (disponibles dans leurs espaces « Legal »).
 - [ ] Vos propres clients doivent renseigner leurs informations légales dans **Paramètres** (SIRET, TVA, IBAN, mentions) : elles apparaissent sur leurs devis et factures.
+- [ ] Le **QR code de virement** n'apparaît sur une facture que si l'entreprise a renseigné un **IBAN valide** et une devise en euros : à vérifier en scannant le code d'une facture de test avec l'application de votre banque (le montant, l'IBAN et le libellé doivent être pré-remplis).
 
 ## 6. Contrôles de sécurité
 

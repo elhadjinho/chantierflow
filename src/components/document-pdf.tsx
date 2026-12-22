@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { construireEpcQr, qrVirementDataUrl } from "../lib/qr-virement";
 import { Download } from "lucide-react";
 
 type LigneDocument = {
@@ -55,6 +56,9 @@ type DocumentPDFProps = {
   statut?: string;
   dateEcheance?: string;
   montant?: number;
+  /** Déjà encaissé et reste dû (factures) : affichés sous le total, le QR de virement porte le reste. */
+  montantPaye?: number;
+  resteAPayer?: number;
   /** Titre imposé (ex. « FACTURE D'ACOMPTE ») à la place de FACTURE / DEVIS. */
   titre?: string;
   /** Lignes de récapitulatif affichées sous les totaux (facture de référence, reste à facturer…). */
@@ -158,6 +162,8 @@ export default function DocumentPDF({
   statut,
   dateEcheance,
   montant,
+  montantPaye,
+  resteAPayer,
   titre: titreImpose,
   recapitulatif,
 }: DocumentPDFProps) {
@@ -304,6 +310,16 @@ export default function DocumentPDF({
       if(aAutoliquidation && entreprise.mentionAutoliquidation){
         mentionsBTP.push(entreprise.mentionAutoliquidation)
       }
+      if (estFacture) {
+        // Mentions de paiement imposées sur les factures entre professionnels.
+        const penalites = entreprise.tauxPenalites?.trim();
+        const indemnite = entreprise.indemnitéRecouvrement?.trim();
+        if (penalites) mentionsBTP.push(`Pénalités de retard : ${penalites}.`);
+        if (indemnite) {
+          const montantIndemnite = /^\d+([.,]\d+)?$/.test(indemnite) ? `${indemnite} €` : indemnite;
+          mentionsBTP.push(`Indemnité forfaitaire pour frais de recouvrement en cas de retard de paiement : ${montantIndemnite}.`);
+        }
+      }
       const mentionsBTPHTML = mentionsBTP.length > 0
         ? mentionsBTP
             .map((m) => `<div>${echapperHTML(m)}</div>`)
@@ -316,13 +332,48 @@ export default function DocumentPDF({
         ? formaterDate(dateEcheance, entreprise.formatDate)
         : "";
 
+      // QR code de virement : seulement pour une facture en euros, avec un IBAN valide
+      // et un montant restant dû. Sans cela, le document reste valable tel quel.
+      let qrHTML = "";
+      const montantQr = resteAPayer !== undefined ? resteAPayer : totalDocument;
+      if (estFacture && entreprise.devise === "EUR" && montantQr > 0) {
+        const nomDocument = titreImpose
+          ? titreImpose.charAt(0) + titreImpose.slice(1).toLowerCase()
+          : "Facture";
+        const libelleVirement = `${nomDocument} ${numero}`;
+        const contenuQr = construireEpcQr({
+          nom: entreprise.nom,
+          iban: entreprise.iban,
+          bic: entreprise.bic,
+          montant: montantQr,
+          reference: libelleVirement,
+        });
+        if (contenuQr) {
+          try {
+            const imageQr = await qrVirementDataUrl(contenuQr);
+            qrHTML = `
+              <div style="display:flex;align-items:center;gap:16px;margin-top:12px">
+                <img src="${imageQr}" width="110" height="110" alt="QR code de virement" />
+                <div style="font-size:12px;line-height:1.5">
+                  <strong>Payez par virement en un scan</strong><br>
+                  Scannez ce code avec l'application de votre banque.<br>
+                  Montant : <strong>${echapperHTML(formaterMontant(montantQr, entreprise.devise))}</strong><br>
+                  Libellé : ${echapperHTML(libelleVirement)}
+                </div>
+              </div>`;
+          } catch {
+            // Le document reste valable sans QR code.
+          }
+        }
+      }
+
       const html = `
         <!DOCTYPE html>
         <html lang="fr">
           <head>
             <meta charset="UTF-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <title>${titre} ${echapperHTML(numero)}</title>
+            <title>${echapperHTML(titre)} ${echapperHTML(numero)}</title>
 
             <style>
               @page {
@@ -586,7 +637,7 @@ export default function DocumentPDF({
               </div>
 
               <div>
-                <div class="document-title">${titre}</div>
+                <div class="document-title">${echapperHTML(titre)}</div>
                 <div class="document-number">
                   N° ${echapperHTML(numero)}
                 </div>
@@ -682,6 +733,20 @@ export default function DocumentPDF({
                     formaterMontant(totalDocument, entreprise.devise)
                   )}</span>
                 </div>
+                ${
+                  estFacture && resteAPayer !== undefined
+                    ? `
+                      <div class="total-row">
+                        <span>Déjà réglé</span>
+                        <span>${echapperHTML(formaterMontant(montantPaye ?? 0, entreprise.devise))}</span>
+                      </div>
+                      <div class="total-row grand-total">
+                        <span>RESTE À PAYER</span>
+                        <span>${echapperHTML(formaterMontant(resteAPayer, entreprise.devise))}</span>
+                      </div>
+                    `
+                    : ""
+                }
               </div>
             </div>
 
@@ -708,11 +773,12 @@ export default function DocumentPDF({
             }
 
             ${
-              coordonneesBancaires
+              coordonneesBancaires || qrHTML
                 ? `
                   <section class="section">
                     <div class="section-title">Coordonnées bancaires</div>
                     <div>${coordonneesBancaires}</div>
+                    ${qrHTML}
                   </section>
                 `
                 : ""

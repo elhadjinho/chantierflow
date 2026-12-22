@@ -11,7 +11,7 @@ Interface en français. Multi-entreprises : chaque entreprise dispose d'un espac
 | **Clients** | Fiches clients (particulier ou entreprise), recherche globale |
 | **Chantiers** | Suivi du budget, de l'avancement (0–100 %) et du statut, planning |
 | **Devis** | Lignes avec TVA (0 / 5,5 / 10 / 20 %), PDF, envoi par e-mail, **signature en ligne** par le client via un lien, conversion en facture en un clic |
-| **Factures** | Numérotation automatique, échéances, relances par e-mail, PDF |
+| **Factures** | Numérotation automatique, échéances, relances par e-mail, PDF complet (coordonnées légales, pénalités de retard et indemnité de recouvrement, TVA détaillée) avec **QR code de virement SEPA** : le client scanne, son application bancaire pré-remplit montant, IBAN et libellé |
 | **Acomptes & situations** | Demande de paiement partiel sur une facture (en % ou en € HT, avec TVA), plafonnée au solde restant ; encaissement qui enregistre le paiement sur la facture ; PDF « facture d'acompte » / « situation de travaux » avec récapitulatif (reste à facturer) |
 | **Avoirs & paiements** | Avoirs plafonnés au montant de la facture, paiements partiels ou soldés (le statut passe à « Payée » automatiquement) |
 | **Dépenses** | Par chantier et par catégorie, avec HT / TVA / TTC |

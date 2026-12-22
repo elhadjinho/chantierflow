@@ -349,6 +349,8 @@ export default function AcomptesPage() {
                             statut={statut}
                             dateEcheance={echeance}
                             montant={a.montantTtc}
+                            resteAPayer={a.statut === "Payé" ? 0 : a.montantTtc}
+                            montantPaye={a.statut === "Payé" ? a.montantTtc : 0}
                             lignes={[{
                               id: 1,
                               designation: `${a.description || a.type} — facture ${a.factureNumero}`,
