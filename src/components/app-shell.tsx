@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import NotificationBell from "./NotificationBell";
-import { Activity, BarChart3, CalendarDays, ClipboardList, CreditCard, FileText, HardHat, LayoutDashboard, Menu, Package, RotateCcw, Settings, Users, Wallet, X, UserRound, Wrench, Clock3 } from "lucide-react";
+import { Activity, BarChart3, CalendarDays, ClipboardList, CreditCard, FileText, HardHat, LayoutDashboard, Menu, Package, RotateCcw, Settings, Users, Wallet, X, UserRound, Wrench, Clock3, BookmarkCheck, ShoppingCart } from "lucide-react";
 
 type EspaceTravail = {
   organization: { id: string; name: string; sector: string };
@@ -20,16 +20,17 @@ const navigation = [
   { href: "/planning", label: "Planning", icon: CalendarDays, group: "Activité" },
   { href: "/clients", label: "Clients", icon: Users, group: "Gestion" },
   { href: "/devis", label: "Devis", icon: ClipboardList, group: "Gestion" },
+  { href: "/modeles-devis", label: "Modèles de devis", icon: BookmarkCheck, group: "Gestion" },
   { href: "/factures", label: "Factures", icon: FileText, group: "Gestion" },
   { href: "/avoirs", label: "Avoirs", icon: RotateCcw, group: "Gestion" },
   { href: "/paiements", label: "Paiements", icon: CreditCard, group: "Gestion" },
   { href: "/depenses", label: "Dépenses", icon: Wallet, group: "Gestion" },
+  { href: "/bons-commande", label: "Bons de commande", icon: ShoppingCart, group: "Gestion" },
   { href: "/stocks", label: "Stocks", icon: Package, group: "Gestion" },
   { href: "/equipe", label: "Équipe", icon: UserRound, group: "Équipe" },
   { href: "/pointage", label: "Pointage", icon: Clock3, group: "Équipe" },
   { href: "/rapports", label: "Rapports financiers", icon: BarChart3, group: "Pilotage" },
   { href: "/parametres", label: "Paramètres", icon: Settings, group: "Compte" },
-  { href: "/diagnostic", label: "Diagnostic", icon: Activity, group: "Compte" },
   { href: "/demarrage", label: "Guide de démarrage", icon: Wrench, group: "Compte" },
 ];
 const routesPubliques = (p: string) => p === "/" || p === "/connexion" || p === "/inscription" || p.startsWith("/mentions-legales") || p.startsWith("/confidentialite") || p.startsWith("/cgv");
@@ -70,8 +71,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const nomEntreprise = espace?.organization.name ?? "";
   const nomUtilisateur = espace?.member.fullName || espace?.member.email || "Utilisateur";
   const roleUtilisateur = espace ? (ROLES[espace.member.role] ?? espace.member.role) : "";
-  const peutVoirDiagnostic = espace ? ["owner", "admin"].includes(espace.member.role) : false;
-  const navVisible = navigation.filter((item) => item.href !== "/diagnostic" || peutVoirDiagnostic);
+  const navVisible = navigation;
   const pageActuelle = navigation.find((item) => pathname === item.href || pathname.startsWith(item.href + "/"))?.label ?? "Espace de gestion";
 
   return (
