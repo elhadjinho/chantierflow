@@ -82,18 +82,29 @@ export default function BonsCommandePage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [fournisseur, setFournisseur] = useState("");
   const [chantierId, setChantierId] = useState("");
-  const [date, setDate] = useState(aujourdHui());
+  // Initialisé vide : new Date() ne peut pas s'exécuter pendant le rendu
+  // prérendu (voir https://nextjs.org/docs/messages/blocking-prerender-current-time-client),
+  // la vraie date du jour est posée après le montage, côté client, plus bas.
+  const [date, setDate] = useState("");
   const [dateLivraisonPrevue, setDateLivraisonPrevue] = useState("");
   const [notes, setNotes] = useState("");
   const [lignes, setLignes] = useState<LigneCommande[]>([ligneVide()]);
+
+  useEffect(() => {
+    // Volontaire : new Date() ne doit pas s'exécuter pendant le rendu
+    // prérendu (cf. plus haut), donc on ne peut pas la calculer avec un
+    // initialiseur de useState. On la pose une fois, après le montage.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDate((precedente) => precedente || aujourdHui());
+  }, []);
 
   useEffect(() => {
     let actif = true;
 
     async function charger() {
       try {
-        const [{ bons: liste }, { chantiers: listeChantiers }] = await Promise.all([
-          appelApi<{ bons: BonCommande[] }>("/api/bons-commande"),
+        const [{ bonsCommande: liste }, { chantiers: listeChantiers }] = await Promise.all([
+          appelApi<{ bonsCommande: BonCommande[] }>("/api/bons-commande"),
           appelApi<{ chantiers: Chantier[] }>("/api/chantiers"),
         ]);
         if (actif) {
@@ -186,16 +197,16 @@ export default function BonsCommandePage() {
       };
 
       if (editingId) {
-        const { bon } = await appelApi<{ bon: BonCommande }>(`/api/bons-commande/${editingId}`, {
-          method: "PATCH",
-          body: JSON.stringify(payload),
-        });
+        const { bonCommande: bon } = await appelApi<{ bonCommande: BonCommande }>(
+          `/api/bons-commande/${editingId}`,
+          { method: "PATCH", body: JSON.stringify(payload) },
+        );
         setBons((anciens) => anciens.map((b) => (b.id === editingId ? bon : b)));
       } else {
-        const { bon } = await appelApi<{ bon: BonCommande }>("/api/bons-commande", {
-          method: "POST",
-          body: JSON.stringify(payload),
-        });
+        const { bonCommande: bon } = await appelApi<{ bonCommande: BonCommande }>(
+          "/api/bons-commande",
+          { method: "POST", body: JSON.stringify(payload) },
+        );
         setBons((anciens) => [bon, ...anciens]);
       }
 
@@ -213,7 +224,7 @@ export default function BonsCommandePage() {
   async function changerStatut(bon: BonCommande, statut: StatutBonCommande) {
     setErreurGlobale("");
     try {
-      const { bon: misAJour } = await appelApi<{ bon: BonCommande }>(
+      const { bonCommande: misAJour } = await appelApi<{ bonCommande: BonCommande }>(
         `/api/bons-commande/${bon.id}`,
         { method: "PATCH", body: JSON.stringify({ statut }) },
       );
