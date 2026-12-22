@@ -234,6 +234,7 @@ export default function FacturesPage() {
   const [recherche, setRecherche] = useState("");
   const [filtreStatut, setFiltreStatut] = useState("Toutes");
   const [relanceEnCours, setRelanceEnCours] = useState<string | null>(null);
+  const [relanceGroupeeEnCours, setRelanceGroupeeEnCours] = useState(false);
 
   // Lecture des factures et paiements depuis l'API (Supabase).
   useEffect(() => {
@@ -317,6 +318,39 @@ export default function FacturesPage() {
       );
     } finally {
       setRelanceEnCours(null);
+    }
+  }
+
+  async function relancerToutesLesFacturesEnRetard() {
+    if (relanceGroupeeEnCours) return;
+
+    const confirme = window.confirm(
+      "Envoyer une relance par e-mail à tous les clients ayant une facture en retard (sauf celles déjà relancées il y a moins de 7 jours) ?",
+    );
+    if (!confirme) return;
+
+    setRelanceGroupeeEnCours(true);
+    setErreur("");
+
+    try {
+      const { relancees, ignorees } = await appelApi<{
+        relancees: number;
+        ignorees: number;
+      }>("/api/relances", { method: "POST" });
+
+      alert(
+        relancees > 0
+          ? `${relancees} relance(s) envoyée(s) ✓${ignorees > 0 ? ` (${ignorees} facture(s) ignorée(s) : pas d'e-mail client, ou déjà relancées récemment)` : ""}`
+          : "Aucune relance à envoyer pour le moment (factures déjà relancées récemment, ou clients sans e-mail).",
+      );
+    } catch (error) {
+      setErreur(
+        error instanceof Error
+          ? error.message
+          : "Impossible d'envoyer les relances groupées.",
+      );
+    } finally {
+      setRelanceGroupeeEnCours(false);
     }
   }
 
@@ -539,13 +573,28 @@ export default function FacturesPage() {
               </p>
             </div>
 
-            <Link
-              href="/devis"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1E293B] focus:outline-none focus:ring-4 focus:ring-[#94A3B8]/60"
-            >
-              <span className="text-lg" aria-hidden="true">+</span>
-              Créer un devis
-            </Link>
+            <div className="flex flex-wrap gap-3">
+              {nombreEnRetard > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void relancerToutesLesFacturesEnRetard()}
+                  disabled={relanceGroupeeEnCours}
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#D5DED4] bg-white px-5 py-3 text-sm font-semibold text-[#456057] shadow-sm transition hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {relanceGroupeeEnCours
+                    ? "Envoi en cours…"
+                    : `Relancer les ${nombreEnRetard} facture(s) en retard`}
+                </button>
+              )}
+
+              <Link
+                href="/devis"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1E293B] focus:outline-none focus:ring-4 focus:ring-[#94A3B8]/60"
+              >
+                <span className="text-lg" aria-hidden="true">+</span>
+                Créer un devis
+              </Link>
+            </div>
           </div>
         </div>
 
