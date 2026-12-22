@@ -36,6 +36,12 @@ type Devis = {
 
 type FiltreStatut = "Tous" | StatutDevis;
 
+type ModeleDevis = {
+  id: string;
+  nom: string;
+  lignes: LigneDevis[];
+};
+
 async function appelApi<T>(url: string, init?: RequestInit): Promise<T> {
   const reponse = await fetch(url, {
     ...init,
@@ -137,6 +143,8 @@ export default function DevisPage() {
   const [quantite, setQuantite] = useState("1");
   const [prixUnitaire, setPrixUnitaire] = useState("");
   const [tauxTVA, setTauxTVA] = useState<0 | 5.5 | 10 | 20>(20);
+  const [modeles, setModeles] = useState<ModeleDevis[]>([]);
+  const [modeleId, setModeleId] = useState("");
   const [recherche, setRecherche] = useState("");
   const [filtreStatut, setFiltreStatut] =
     useState<FiltreStatut>("Tous");
@@ -156,10 +164,11 @@ export default function DevisPage() {
 
     async function charger() {
       try {
-        const [resDevis, resClients, resChantiers] = await Promise.all([
+        const [resDevis, resClients, resChantiers, resModeles] = await Promise.all([
           appelApi<{ devis: Devis[] }>("/api/devis"),
           appelApi<{ clients: Client[] }>("/api/clients"),
           appelApi<{ chantiers: { id: string; nom: string}[]}>("/api/chantiers"),
+          appelApi<{ modeles: ModeleDevis[] }>("/api/modeles-devis").catch(() => ({ modeles: [] })),
         ]);
         setChantiers(resChantiers.chantiers)
 
@@ -167,6 +176,7 @@ export default function DevisPage() {
 
         setDevis(normaliserDevis(resDevis.devis));
         setClients(resClients.clients);
+        setModeles(resModeles.modeles);
         setDate(dateLocaleISO());
       } catch (error) {
         if (actif) {
@@ -602,6 +612,47 @@ export default function DevisPage() {
                   <div>
                     <p className="mb-1 text-xs font-bold uppercase tracking-[0.14em] text-[#A67B3E]">Étape 2 · Prestation</p>
                     <h3 className="mb-4 text-sm font-bold text-[#0F172A]">Détails de la prestation</h3>
+
+                    {modeles.length > 0 && (
+                      <label className="mb-5 block">
+                        <span className="mb-2 block text-sm font-semibold text-[#334155]">
+                          Charger un modèle <span className="text-xs font-normal text-[#829087]">(Optionnel)</span>
+                        </span>
+                        <select
+                          value={modeleId}
+                          onChange={(event) => {
+                            const id = event.target.value;
+                            setModeleId(id);
+                            const modele = modeles.find((m) => m.id === id);
+                            const premiereLigne = modele?.lignes[0];
+                            if (premiereLigne) {
+                              setDesignation(premiereLigne.designation);
+                              setQuantite(String(premiereLigne.quantite));
+                              setPrixUnitaire(String(premiereLigne.prixUnitaire));
+                              setTauxTVA(premiereLigne.tauxTVA);
+                            }
+                          }}
+                          className="min-h-12 w-full rounded-xl border border-[#DCE3DA] bg-white px-4 py-3 text-sm text-[#203B38] outline-none transition focus:border-[#71947C] focus:ring-4 focus:ring-[#94A3B8]/30"
+                        >
+                          <option value="">— Aucun modèle —</option>
+                          {modeles.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.nom}
+                            </option>
+                          ))}
+                        </select>
+                        {modeleId && (modeles.find((m) => m.id === modeleId)?.lignes.length ?? 0) > 1 && (
+                          <p className="mt-2 text-xs text-[#A67B3E]">
+                            Ce modèle contient plusieurs lignes : seule la première a été
+                            chargée ici. Retrouvez-le dans{" "}
+                            <Link href="/modeles-devis" className="underline">
+                              Modèles de devis
+                            </Link>{" "}
+                            pour le reste.
+                          </p>
+                        )}
+                      </label>
+                    )}
 
                     <label className="block">
                       <span className="mb-2 block text-sm font-semibold text-[#334155]">
