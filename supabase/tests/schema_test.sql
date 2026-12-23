@@ -91,6 +91,22 @@ delete from public.factures where id = :'fac';
 select tests.eq((select count(*) from public.factures where id = :'fac'), 1::bigint, 'une facture ne peut pas être supprimée');
 select tests.raises(format($q$insert into public.factures (organization_id, numero, client_id, client_nom, montant) values (%L,'FAC-X',%L,'X',1)$q$, :'org', :'cli'), 'row-level security');
 
+-- ---- Signature publique de la facture --------------------------------------------------------
+select signature_token as factok from public.factures where id = :'fac' \gset
+
+select tests.anon();
+select tests.raises('select * from public.factures', 'permission denied');
+select tests.eq(public.get_facture_public(:'factok') ->> 'numero', 'FAC-' || :'yr' || '-0001', 'anon : lecture de la facture par son jeton');
+select tests.eq(public.get_facture_public('mauvais-jeton'), null::jsonb, 'anon : jeton facture inconnu = rien');
+select tests.raises(format('select public.signer_facture(%L, %L)', :'factok', 'X'), 'nom complet');
+select tests.raises(format('select public.signer_facture(%L, %L)', 'mauvais-jeton', 'Jean Dupont'), 'invalide');
+select public.signer_facture(:'factok', 'Jean Dupont', '1.2.3.4');
+select tests.raises(format('select public.signer_facture(%L, %L)', :'factok', 'Jean Dupont'), 'déjà été signée');
+
+select tests.login(:'A', 'owner@x.fr');
+select tests.eq((select signature_nom from public.factures where id = :'fac'), 'Jean Dupont', 'signature facture : nom conservé');
+select tests.eq((select statut from public.factures where id = :'fac'), 'À payer', 'signer une facture ne change pas son statut de paiement');
+
 -- ---- Paiements ------------------------------------------------------------------------------
 select public.enregistrer_paiement(:'fac', 500, current_date, 'Virement', 'acompte');
 select tests.eq((select statut from public.factures where id = :'fac'), 'À payer', 'paiement partiel : « À payer »');
@@ -232,7 +248,7 @@ select tests.eq((select count(*) from pg_proc p where p.pronamespace = 'public':
                  and p.proname in ('creer_facture_depuis_devis','_next_document_number')
                  and has_function_privilege('authenticated', p.oid, 'EXECUTE')), 0::bigint, 'fonctions internes : inaccessibles aux utilisateurs');
 select tests.eq((select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'
-                 and has_function_privilege('anon', p.oid, 'EXECUTE')), 3::bigint, 'anon : seulement signer_devis et les 2 lectures publiques');
+                 and has_function_privilege('anon', p.oid, 'EXECUTE')), 5::bigint, 'anon : seulement signer_devis, signer_facture et les 3 lectures publiques');
 select tests.eq((select count(*) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
                  and has_table_privilege('anon', c.oid, 'SELECT')), 0::bigint, 'anon : aucun accès direct aux tables');
 

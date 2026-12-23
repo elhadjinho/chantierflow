@@ -28,6 +28,8 @@ type Facture = {
   montant: number;
   statut: StatutFacture;
   lignes: LigneDevis[];
+  signatureNom: string | null;
+  signeLe: string | null;
 };
 
 type Paiement = {
@@ -139,6 +141,8 @@ function normaliserFacture(
     montant: Math.max(0, nombreValide(facture.montant)),
     statut: normaliserStatut(facture.statut),
     lignes,
+    signatureNom: facture.signatureNom ? String(facture.signatureNom) : null,
+    signeLe: facture.signeLe ? String(facture.signeLe) : null,
   };
 }
 
@@ -320,6 +324,19 @@ export default function FacturesPage() {
     } finally {
       setRelanceEnCours(null);
     }
+  }
+
+  function copierLienSignature(facture: Facture) {
+    // Le token vient de la facture — on le lit depuis une route dédiée.
+    void fetch(`/api/factures/${facture.id}/token`)
+      .then((r) => r.json())
+      .then((data: { token?: string }) => {
+        if (!data.token) return;
+        const lien = `${window.location.origin}/signer-facture?token=${data.token}`;
+        void navigator.clipboard.writeText(lien);
+        alert(`Lien de signature copié !\n\n${lien}`);
+      })
+      .catch(() => alert("Impossible de récupérer le lien."));
   }
 
   async function relancerToutesLesFacturesEnRetard() {
@@ -691,6 +708,13 @@ export default function FacturesPage() {
                           <span className="h-1.5 w-1.5 rounded-full bg-current" />
                           {facture.statutAffiche}
                         </span>
+
+                        {facture.signeLe && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                            ✅ Signée{facture.signatureNom ? ` par ${facture.signatureNom}` : ""}
+                          </span>
+                        )}
                       </div>
 
                       <h3 className="mt-3 break-words text-lg font-bold text-[#203B38]">
@@ -812,6 +836,13 @@ export default function FacturesPage() {
                             {relanceEnCours === facture.id ? "Envoi…" : "✉️ Relancer"}
                           </button>
                       )}
+
+                      <button
+                        onClick={() => copierLienSignature(facture)}
+                        className="inline-flex min-h-9 w-full items-center justify-center rounded-lg border border-[#DCE3DA] px-3 py-2 text-sm font-semibold text-[#456057] transition hover:bg-[#F2F5EF]"
+                      >
+                        🔗 Lien de signature
+                      </button>
 
                       <Link
                         href="/paiements"

@@ -110,7 +110,7 @@ export function toDevis(row: {
 }
 
 export const FACTURE_SELECT =
-  "id, numero, devis_id, devis_numero, client_id, client_nom, chantier_id, chantier_nom, date, montant, statut, lignes";
+  "id, numero, devis_id, devis_numero, client_id, client_nom, chantier_id, chantier_nom, date, montant, statut, lignes, signature_nom, signe_le";
 
 export function toFacture(row: {
   id: string;
@@ -125,6 +125,8 @@ export function toFacture(row: {
   montant: number | string;
   statut: string;
   lignes: Ligne[];
+  signature_nom?: string | null;
+  signe_le?: string | null;
 }) {
   return {
     id: row.id,
@@ -139,6 +141,8 @@ export function toFacture(row: {
     montant: Number(row.montant) || 0,
     statut: row.statut as "À payer" | "Payée" | "En retard",
     lignes: Array.isArray(row.lignes) ? row.lignes : [],
+    signatureNom: row.signature_nom ?? null,
+    signeLe: row.signe_le ?? null,
   };
 }
 
