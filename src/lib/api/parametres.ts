@@ -32,6 +32,10 @@ export type Parametres = {
   tauxPenalites: string;
   indemnitéRecouvrement: string;
   mentionAutoliquidation: string;
+  // ---- Relances automatiques ----
+  // Stocké en base comme un booléen ; exposé ici comme "true"/"false" pour
+  // rester cohérent avec le reste de ce type (voir fromRow / parseParametres).
+  relancesAutoActivees: string;
 };
 
 export const PARAMETRES_PAR_DEFAUT: Parametres = {
@@ -66,6 +70,7 @@ export const PARAMETRES_PAR_DEFAUT: Parametres = {
   indemnitéRecouvrement: "40",
   mentionAutoliquidation:
     "TVA non applicable — autoliquidation par le preneur conformément à l'article 283-2 nonies du CGI.",
+  relancesAutoActivees: "false",
 };
 
 const COLONNES: Record<keyof Parametres, string> = {
@@ -99,6 +104,7 @@ const COLONNES: Record<keyof Parametres, string> = {
   tauxPenalites: "taux_penalites",
   indemnitéRecouvrement: "indemnite_recouvrement",
   mentionAutoliquidation: "mention_autoliquidation",
+  relancesAutoActivees: "relances_auto_activees",
 };
 
 const LONGUEURS_MAX: Partial<Record<keyof Parametres, number>> = {
@@ -125,12 +131,21 @@ export function fromRow(row: Record<string, unknown> | null): Parametres {
 
 export function parseParametres(
   body: Record<string, unknown>,
-): { row: Record<string, string | number> } | { error: string } {
-  const row: Record<string, string | number> = {};
+): { row: Record<string, string | number | boolean> } | { error: string } {
+  const row: Record<string, string | number | boolean> = {};
 
   for (const cle of Object.keys(COLONNES) as (keyof Parametres)[]) {
     const brut = body[cle];
     if (brut === undefined) continue;
+
+    if (cle === "relancesAutoActivees") {
+      if (typeof brut !== "boolean") {
+        return { error: "Valeur invalide pour les relances automatiques." };
+      }
+      row[COLONNES[cle]] = brut;
+      continue;
+    }
+
     if (typeof brut !== "string") return { error: `Champ « ${cle} » invalide.` };
 
     const valeur = brut.trim();

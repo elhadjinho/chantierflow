@@ -68,6 +68,7 @@ type ParametresEntreprise = {
   tauxPenalites: string;
   indemnitéRecouvrement: string;
   mentionAutoliquidation: string;
+  relancesAutoActivees: string;
 };
 const PARAMETRES_PAR_DEFAUT: ParametresEntreprise = {
   nom: "",
@@ -101,6 +102,7 @@ const PARAMETRES_PAR_DEFAUT: ParametresEntreprise = {
   indemnitéRecouvrement: "40",
   mentionAutoliquidation:
     "TVA non applicable — autoliquidation par le preneur conformément à l'article 283-2 nonies du CGI.",
+  relancesAutoActivees: "false",
 };
 
 
@@ -301,7 +303,12 @@ export default function ParametresPage() {
         parametres: Partial<ParametresEntreprise>;
       }>("/api/parametres", {
         method: "PUT",
-        body: JSON.stringify(form),
+        // relancesAutoActivees est stocké côté client comme "true"/"false"
+        // (comme le reste du formulaire), mais l'API attend un vrai booléen.
+        body: JSON.stringify({
+          ...form,
+          relancesAutoActivees: form.relancesAutoActivees === "true",
+        }),
       });
 
       setForm({ ...PARAMETRES_PAR_DEFAUT, ...parametres });
@@ -810,6 +817,34 @@ export default function ParametresPage() {
                       placeholder="Décrivez les conditions de réglement..."
                       className="w-full resize-y rounded-xl border border-[#E5E5DF] bg-white px-4 py-3 text-sm outline-none focus:border-[#64866D]"
                     />
+                  </div>
+
+                  <div className="rounded-xl border border-[#E5E5DF] bg-[#FAFAF7] p-4">
+                    <label className="flex cursor-pointer items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={form.relancesAutoActivees === "true"}
+                        onChange={(e) =>
+                          modifier(
+                            "relancesAutoActivees",
+                            e.target.checked ? "true" : "false",
+                          )
+                        }
+                        className="mt-1 h-4 w-4 rounded border-[#D5DED4] text-[#64866D] focus:ring-[#64866D]"
+                      />
+                      <span>
+                        <span className="block text-sm font-medium text-[#37413D]">
+                          Relances automatiques par e-mail
+                        </span>
+                        <span className="mt-1 block text-sm text-[#6B716B]">
+                          Une relance sera envoyée automatiquement au client dès
+                          qu&apos;une facture dépasse son échéance, puis au
+                          maximum une fois par semaine tant qu&apos;elle
+                          n&apos;est pas réglée. Vous pouvez aussi relancer
+                          manuellement à tout moment depuis la page Factures.
+                        </span>
+                      </span>
+                    </label>
                   </div>
 
                   <div>
