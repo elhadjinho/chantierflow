@@ -3,7 +3,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import NotificationBell from "./NotificationBell";
-import { Activity, BarChart3, CalendarDays, ClipboardList, CreditCard, FileText, HardHat, LayoutDashboard, Menu, Package, RotateCcw, Settings, Users, Wallet, X, UserRound, Wrench, Clock3, BookmarkCheck, ShoppingCart, Percent, TrendingUp } from "lucide-react";
+import CommandPalette from "./command-palette";
+import { ajouterRecent, parseRecents, type RecentItem } from "../lib/recents";
+import { Activity, BarChart3, CalendarDays, ClipboardList, CreditCard, FileText, HardHat, LayoutDashboard, Menu, Package, RotateCcw, Settings, Users, Wallet, X, UserRound, Wrench, Clock3, BookmarkCheck, ShoppingCart, Percent, TrendingUp, History, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 type EspaceTravail = {
   organization: { id: string; name: string; sector: string };
@@ -43,6 +45,42 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const [chargementEspace, setChargementEspace] = useState(true);
   const [erreurEspace, setErreurEspace] = useState("");
   const [menuOuvert, setMenuOuvert] = useState(false);
+  const [sidebarReduite, setSidebarReduite] = useState(false);
+  const [recents, setRecents] = useState<RecentItem[]>([]);
+
+  // Préférence de sidebar réduite et accès récents : lus une fois côté
+  // client au montage (localStorage n'existe pas côté serveur).
+  useEffect(() => {
+    try {
+      setSidebarReduite(window.localStorage.getItem("enit-sidebar-reduite") === "1");
+      setRecents(parseRecents(JSON.parse(window.localStorage.getItem("enit-recents") ?? "[]")));
+    } catch {
+      // localStorage indisponible (navigation privée, quota…) : on continue sans.
+    }
+  }, []);
+
+  function basculerSidebarReduite() {
+    setSidebarReduite((v) => {
+      const nouvelleValeur = !v;
+      try { window.localStorage.setItem("enit-sidebar-reduite", nouvelleValeur ? "1" : "0"); } catch { /* ignoré */ }
+      return nouvelleValeur;
+    });
+  }
+
+  function enregistrerRecent(href: string, label: string) {
+    setRecents((liste) => {
+      const nouvelleListe = ajouterRecent(liste, { href, label });
+      try { window.localStorage.setItem("enit-recents", JSON.stringify(nouvelleListe)); } catch { /* ignoré */ }
+      return nouvelleListe;
+    });
+  }
+
+  // Alimente « Récents » à chaque navigation vers une page connue du menu —
+  // y compris via la palette de commandes, la sidebar ou le bouton retour.
+  useEffect(() => {
+    const page = navigation.find((item) => pathname === item.href || pathname.startsWith(item.href + "/"));
+    if (page) enregistrerRecent(page.href, page.label);
+  }, [pathname]);
 
   useEffect(() => {
     if (routesPubliques(pathname)) return;
@@ -76,13 +114,24 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const navVisible = navigation;
   const pageActuelle = navigation.find((item) => pathname === item.href || pathname.startsWith(item.href + "/"))?.label ?? "Espace de gestion";
 
+  const recentsAffiches = recents.filter((r) => r.href !== pageActuelleHref(pathname, navigation));
+
   return (
-    <div className="app-shell">
+    <div className={"app-shell" + (sidebarReduite ? " sidebar-reduite" : "")}>
       {menuOuvert && <button className="sidebar-backdrop" aria-label="Fermer le menu" onClick={() => setMenuOuvert(false)} />}
       <aside className={"sidebar" + (menuOuvert ? " sidebar-open" : "")} aria-label="Navigation principale">
         <div className="sidebar-brand-row">
-          <Link href="/dashboard" className="brand" aria-label="Enit, tableau de bord"><span className="brand-mark">E</span><span>Enit</span></Link>
+          <Link href="/dashboard" className="brand" aria-label="Enit, tableau de bord"><span className="brand-mark">E</span><span className="nav-label">Enit</span></Link>
           <button className="mobile-menu-close" onClick={() => setMenuOuvert(false)} aria-label="Fermer le menu"><X size={20} /></button>
+          <button
+            type="button"
+            className="sidebar-toggle"
+            onClick={basculerSidebarReduite}
+            aria-label={sidebarReduite ? "Déplier le menu" : "Réduire le menu"}
+            title={sidebarReduite ? "Déplier le menu" : "Réduire le menu"}
+          >
+            {sidebarReduite ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          </button>
         </div>
         <p className="workspace-label">ESPACE DE TRAVAIL</p>
         <div className="workspace" title={erreurEspace || nomEntreprise}>
@@ -91,30 +140,47 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </div>
         {erreurEspace && <p className="mx-2 mt-2 text-xs text-red-300" role="status">{erreurEspace}</p>}
         <nav className="navigation" aria-label="Navigation principale">
+          {recentsAffiches.length > 0 && (
+            <div className="nav-group">
+              <p className="nav-group-label">Récents</p>
+              {recentsAffiches.slice(0, 4).map((item) => (
+                <Link key={`recent-${item.href}`} href={item.href} className="nav-link" title={sidebarReduite ? item.label : undefined}>
+                  <span className="nav-icon"><History size={16} strokeWidth={1.8} /></span>
+                  <span className="nav-label">{item.label}</span>
+                </Link>
+              ))}
+            </div>
+          )}
           {["Activité", "Gestion", "Équipe", "Pilotage", "Compte"].map((groupe) => (
             <div className="nav-group" key={groupe}>
               <p className="nav-group-label">{groupe}</p>
               {navVisible.filter((item) => item.group === groupe).map((item) => {
                 const Icon = item.icon;
                 const actif = pathname === item.href || pathname.startsWith(item.href + "/");
-                return <Link key={item.href} href={item.href} aria-current={actif ? "page" : undefined} className={"nav-link" + (actif ? " active" : "")}><span className="nav-icon"><Icon size={17} strokeWidth={1.8} /></span><span>{item.label}</span>{actif && <span className="nav-indicator" aria-hidden="true" />}</Link>;
+                return <Link key={item.href} href={item.href} aria-current={actif ? "page" : undefined} className={"nav-link" + (actif ? " active" : "")} title={sidebarReduite ? item.label : undefined}><span className="nav-icon"><Icon size={17} strokeWidth={1.8} /></span><span className="nav-label">{item.label}</span>{actif && <span className="nav-indicator" aria-hidden="true" />}</Link>;
               })}
             </div>
           ))}
         </nav>
         <div className="sidebar-bottom">
           <div className="help-card"><div className="help-icon"><Activity size={17} /></div><strong>Votre activité, simplement.</strong><p>Clients, chantiers et finances réunis dans un seul espace.</p><span className="version-badge">ENIT · ESPACE PRO</span></div>
-          <Link href="/profil" className="profile"><div className="profile-info min-w-0"><div className="profile-avatar">{initiales(nomUtilisateur)}</div><div className="min-w-0"><strong className="block truncate">{chargementEspace ? "Chargement…" : nomUtilisateur}</strong><small className="block truncate">{roleUtilisateur || "Compte connecté"}</small></div><span className="profile-menu" aria-hidden="true">···</span></div></Link>
+          <Link href="/profil" className="profile" title={sidebarReduite ? nomUtilisateur : undefined}><div className="profile-info min-w-0"><div className="profile-avatar">{initiales(nomUtilisateur)}</div><div className="min-w-0"><strong className="block truncate">{chargementEspace ? "Chargement…" : nomUtilisateur}</strong><small className="block truncate">{roleUtilisateur || "Compte connecté"}</small></div><span className="profile-menu" aria-hidden="true">···</span></div></Link>
         </div>
       </aside>
       <div className="main-content">
         <header className="topbar">
           <div className="topbar-left"><button className="mobile-menu-toggle" onClick={() => setMenuOuvert(true)} aria-label="Ouvrir le menu"><Menu size={21} /></button><p className="breadcrumb"><span className="breadcrumb-brand">Enit</span><span aria-hidden="true">/</span><strong>{pageActuelle}</strong></p></div>
-          <div className="topbar-actions"><NotificationBell /><div className="demo-pill"><span aria-hidden="true" />{chargementEspace ? "Connexion…" : espace ? "Espace professionnel" : "Espace de gestion"}</div><div className="top-avatar" title={nomUtilisateur} aria-label={nomUtilisateur}>{initiales(nomUtilisateur)}</div></div>
+          <div className="topbar-actions">
+            <CommandPalette navigation={navigation} recents={recents} onNavigate={enregistrerRecent} />
+            <NotificationBell /><div className="demo-pill"><span aria-hidden="true" />{chargementEspace ? "Connexion…" : espace ? "Espace professionnel" : "Espace de gestion"}</div><div className="top-avatar" title={nomUtilisateur} aria-label={nomUtilisateur}>{initiales(nomUtilisateur)}</div></div>
         </header>
         <main className="page-content">{children}</main>
         <footer className="page-footer"><span>Enit · La gestion de chantier, en toute simplicité.</span></footer>
       </div>
     </div>
   );
+}
+
+function pageActuelleHref(pathname: string, items: { href: string }[]): string {
+  return items.find((item) => pathname === item.href || pathname.startsWith(item.href + "/"))?.href ?? "";
 }

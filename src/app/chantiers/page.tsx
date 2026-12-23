@@ -133,6 +133,12 @@ export default function ChantiersPage() {
   const [chargementPartage, setChargementPartage] = useState(false);
   const [lienCopie, setLienCopie] = useState(false);
 
+  // Pré-remplit la recherche depuis le lien envoyé par la palette de commandes (?q=...).
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) setRecherche(q);
+  }, []);
+
   useEffect(() => {
     let actif = true;
 

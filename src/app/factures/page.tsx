@@ -241,6 +241,12 @@ export default function FacturesPage() {
   const [relanceEnCours, setRelanceEnCours] = useState<string | null>(null);
   const [relanceGroupeeEnCours, setRelanceGroupeeEnCours] = useState(false);
 
+  // Pré-remplit la recherche depuis le lien envoyé par la palette de commandes (?q=...).
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) setRecherche(q);
+  }, []);
+
   // Lecture des factures et paiements depuis l'API (Supabase).
   useEffect(() => {
     let actif = true;
