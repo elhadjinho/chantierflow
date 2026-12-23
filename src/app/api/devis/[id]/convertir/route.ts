@@ -13,7 +13,6 @@ import {
   jsonError,
 } from "../../../../../lib/api/context";
 import { FACTURE_SELECT, messageRpc, toFacture } from "../../../../../lib/api/documents";
-import { verifierLimite } from "../../../../../lib/api/limites";
 
 export async function POST(
   _request: NextRequest,
@@ -43,9 +42,6 @@ export async function POST(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return NextResponse.json({ facture: toFacture(existante.data as any) });
   }
-
-  const limite = await verifierLimite(ctx.supabase, ctx.organizationId, "factures");
-  if (limite) return limite;
 
   const { error } = await ctx.supabase.rpc("changer_statut_devis", {
     p_devis_id: id,

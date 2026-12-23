@@ -20,15 +20,16 @@ Interface en français. Multi-entreprises : chaque entreprise dispose d'un espac
 | **Équipe** | Invitations par e-mail, rôles `owner`, `admin`, `manager`, `accountant`, `collaborator` |
 | **Portail client** | Lien public en lecture seule : avancement, heures, factures (selon ce que l'entreprise choisit de partager) |
 | **Comptabilité** | Export Excel et export **FEC** (fichier des écritures comptables) |
-| **Abonnement** | Plans Gratuit / Pro / Business via Stripe, essai à la création de l'entreprise |
+
 | **Rentabilité** | Marge réelle par chantier (facturé HT − dépenses HT − main-d'œuvre), budget consommé face à l'avancement, alertes (perte, marge faible, budget dépassé, heures sans taux horaire), tri des chantiers à traiter en premier |
 | **Suivi** | Tableau de bord, rapports, journal d'activité, notifications |
+
+Application 100 % gratuite : aucun plan payant, aucune limite de clients, chantiers, devis, factures ou membres d'équipe.
 
 ## Stack
 
 - [Next.js 16](https://nextjs.org) (App Router) · React 19 · TypeScript · Tailwind CSS 4
 - [Supabase](https://supabase.com) : PostgreSQL, authentification, Row Level Security
-- [Stripe](https://stripe.com) : abonnements et portail de facturation
 - [Resend](https://resend.com) : envoi des e-mails (devis, factures, relances, invitations)
 - jsPDF (PDF), xlsx (export Excel), Recharts (graphiques), Lucide (icônes)
 
@@ -38,7 +39,7 @@ Interface en français. Multi-entreprises : chaque entreprise dispose d'un espac
 
 - Node.js 20 ou plus récent
 - Un projet Supabase (gratuit suffisant) ou la [CLI Supabase](https://supabase.com/docs/guides/cli) avec Docker pour une base locale
-- Un compte Stripe (mode test) et un compte Resend pour les fonctions d'abonnement et d'e-mail. Sans clé Stripe, les routes d'abonnement échouent au chargement ; sans Resend, l'envoi d'e-mails échoue.
+- Un compte Resend pour l'envoi d'e-mails. Sans clé Resend, l'envoi d'e-mails échoue.
 
 ### Installation
 
@@ -75,33 +76,9 @@ Toutes sont décrites dans [`.env.example`](.env.example).
 | `NEXT_PUBLIC_SUPABASE_URL` | URL du projet Supabase | Oui |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` (ou `..._PUBLISHABLE_KEY`) | Clé publique Supabase | Oui |
 | `SUPABASE_SERVICE_ROLE_KEY` | Clé secrète, **serveur uniquement** (suppression de compte) | Oui |
-| `STRIPE_SECRET_KEY` | Clé secrète Stripe | Oui (erreur au chargement des routes Stripe sans elle) |
-| `STRIPE_WEBHOOK_SECRET` | Secret de signature du webhook | Pour l'abonnement |
-| `STRIPE_PRICE_{PRO,BUSINESS}_{MONTHLY,YEARLY}` | Identifiants des 4 prix Stripe | Pour l'abonnement |
 | `RESEND_API_KEY`, `RESEND_FROM` | Envoi des e-mails | Pour les e-mails |
 
 Ne commite jamais `.env.local` (il est ignoré par Git). La clé `SUPABASE_SERVICE_ROLE_KEY` contourne la sécurité de la base : elle ne doit jamais être exposée au navigateur.
-
-## Stripe en local
-
-1. Crée dans Stripe deux produits (Pro, Business) avec un prix mensuel et un prix annuel chacun, et recopie les 4 identifiants `price_...` dans `.env.local`.
-2. Redirige les webhooks vers ta machine :
-   ```bash
-   stripe listen --forward-to localhost:3000/api/stripe/webhook
-   ```
-   puis recopie le `whsec_...` affiché dans `STRIPE_WEBHOOK_SECRET`.
-3. En production, crée un endpoint webhook pointant sur `https://<ton-domaine>/api/stripe/webhook` avec les événements `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted` et `invoice.payment_failed`.
-
-## Plans et limites
-
-| | Gratuit | Pro (29 €/mois) | Business (79 €/mois) |
-|---|---|---|---|
-| Clients | 5 | 100 | illimité |
-| Chantiers | 3 | 50 | illimité |
-| Devis / factures | 10 / 10 | 500 / 500 | illimité |
-| Membres | 1 | 5 | illimité |
-
-Une entreprise nouvellement créée bénéficie d'une période d'essai (14 jours dans la migration fournie) avec les limites du plan Pro. Les définitions sont dans `src/lib/plans.ts`.
 
 ## Rôles et permissions
 
@@ -132,9 +109,9 @@ src/
 ├── components/           app-shell, notifications, génération de PDF
 ├── hooks/                useNotifications
 ├── lib/
-│   ├── api/              authentification (context.ts), validation, limites de plan
+│   ├── api/              authentification (context.ts), validation
 │   ├── supabase/         clients navigateur et serveur
-│   ├── stripe*.ts · plans.ts · email.ts · fec.ts · rateLimit.ts
+│   ├── email.ts · fec.ts · rateLimit.ts
 └── proxy.ts              protection des routes et rafraîchissement de session
 supabase/
 └── migrations/           schéma SQL, fonctions, RLS
@@ -155,8 +132,8 @@ npm test            # tests unitaires (Vitest)
 
 ## Tests et intégration continue
 
-- **Tests unitaires et d'interface** (`src/**/*.test.ts(x)`, Vitest ; les écrans sont testés dans un navigateur simulé) : validation des lignes de devis, limites de plan, export FEC (équilibre débit/crédit au centime), acomptes et situations (calculs, routes API, écran), notifications, catégories de dépenses.
-- **Tests SQL** (`supabase/tests/`) : reconstruisent la base de production sur un PostgreSQL vierge, vérifient que ses défauts existent, appliquent les corrections, puis contrôlent numérotation, totaux TTC, signature sans compte, paiements, stocks, équipe, isolation entre entreprises, protection de l'abonnement et suppression de compte. En local, sur une base **jetable** :
+- **Tests unitaires et d'interface** (`src/**/*.test.ts(x)`, Vitest ; les écrans sont testés dans un navigateur simulé) : validation des lignes de devis, export FEC (équilibre débit/crédit au centime), acomptes et situations (calculs, routes API, écran), notifications, catégories de dépenses, limitation de fréquence.
+- **Tests SQL** (`supabase/tests/`) : reconstruisent la base de production sur un PostgreSQL vierge, vérifient que ses défauts existent, appliquent les corrections, puis contrôlent numérotation, totaux TTC, signature sans compte, paiements, stocks, équipe, isolation entre entreprises et suppression de compte. En local, sur une base **jetable** :
   ```bash
   DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres bash supabase/tests/run.sh
   ```
@@ -165,12 +142,11 @@ npm test            # tests unitaires (Vitest)
 
 ## Déploiement
 
-Le plus simple est [Vercel](https://vercel.com) : importe le dépôt, renseigne les variables d'environnement, puis ajoute l'URL de production dans les Redirect URLs de Supabase et dans les webhooks Stripe. N'oublie pas de vérifier ton domaine d'envoi dans Resend.
+Le plus simple est [Vercel](https://vercel.com) : importe le dépôt, renseigne les variables d'environnement, puis ajoute l'URL de production dans les Redirect URLs de Supabase. N'oublie pas de vérifier ton domaine d'envoi dans Resend.
 
 ## Sécurité
 
 - Chaque ligne de données est rattachée à une entreprise et protégée par Row Level Security.
-- Le plan d'abonnement n'est modifiable que par le webhook Stripe (clé `service_role`).
 - Les pages publiques (signature, portail client) fonctionnent avec des jetons longs et aléatoires ; le partage d'un chantier peut être désactivé à tout moment.
 
 Pour signaler une faille, ouvre une *security advisory* privée sur GitHub plutôt qu'une issue publique.

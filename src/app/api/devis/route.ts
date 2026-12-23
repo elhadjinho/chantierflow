@@ -7,7 +7,6 @@ import {
   readJsonObject,
 } from "../../../lib/api/context";
 import { DEVIS_SELECT, parseLignes, toDevis } from "../../../lib/api/documents";
-import { verifierLimite } from "../../../lib/api/limites";
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -47,9 +46,6 @@ export async function POST(request: NextRequest) {
 
   const ctx = await getAuthContext();
   if (isResponse(ctx)) return ctx.response;
-
-  const limite = await verifierLimite(ctx.supabase, ctx.organizationId, "devis");
-  if (limite) return limite;
 
   if (ctx.role === "accountant") {
     return jsonError("Votre rôle ne permet pas de créer un devis.", 403);

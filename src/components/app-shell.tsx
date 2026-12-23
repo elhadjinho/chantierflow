@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import NotificationBell from "./NotificationBell";
-import { Activity, BarChart3, CalendarDays, ClipboardList, CreditCard, FileText, HardHat, LayoutDashboard, Menu, Package, Percent, RotateCcw, TrendingUp, Settings, Users, Wallet, X, UserRound, Wrench, Clock3 } from "lucide-react";
+import { Activity, BarChart3, CalendarDays, ClipboardList, CreditCard, FileText, HardHat, LayoutDashboard, Menu, Package, RotateCcw, Settings, Users, Wallet, X, UserRound, Wrench, Clock3, BookmarkCheck, ShoppingCart, Percent, TrendingUp } from "lucide-react";
 
 type EspaceTravail = {
   organization: { id: string; name: string; sector: string };
@@ -20,19 +20,19 @@ const navigation = [
   { href: "/planning", label: "Planning", icon: CalendarDays, group: "Activité" },
   { href: "/clients", label: "Clients", icon: Users, group: "Gestion" },
   { href: "/devis", label: "Devis", icon: ClipboardList, group: "Gestion" },
+  { href: "/modeles-devis", label: "Modèles de devis", icon: BookmarkCheck, group: "Gestion" },
   { href: "/factures", label: "Factures", icon: FileText, group: "Gestion" },
   { href: "/acomptes", label: "Acomptes", icon: Percent, group: "Gestion" },
   { href: "/avoirs", label: "Avoirs", icon: RotateCcw, group: "Gestion" },
   { href: "/paiements", label: "Paiements", icon: CreditCard, group: "Gestion" },
   { href: "/depenses", label: "Dépenses", icon: Wallet, group: "Gestion" },
+  { href: "/bons-commande", label: "Bons de commande", icon: ShoppingCart, group: "Gestion" },
   { href: "/stocks", label: "Stocks", icon: Package, group: "Gestion" },
   { href: "/equipe", label: "Équipe", icon: UserRound, group: "Équipe" },
   { href: "/pointage", label: "Pointage", icon: Clock3, group: "Équipe" },
   { href: "/rentabilite", label: "Rentabilité", icon: TrendingUp, group: "Pilotage" },
   { href: "/rapports", label: "Rapports financiers", icon: BarChart3, group: "Pilotage" },
-  { href: "/abonnement", label: "Abonnement", icon: CreditCard, group: "Compte" },
   { href: "/parametres", label: "Paramètres", icon: Settings, group: "Compte" },
-  { href: "/diagnostic", label: "Diagnostic", icon: Activity, group: "Compte" },
   { href: "/demarrage", label: "Guide de démarrage", icon: Wrench, group: "Compte" },
 ];
 const routesPubliques = (p: string) => p === "/" || p === "/connexion" || p === "/inscription" || p.startsWith("/mentions-legales") || p.startsWith("/confidentialite") || p.startsWith("/cgv");
@@ -42,7 +42,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const [espace, setEspace] = useState<EspaceTravail | null>(null);
   const [chargementEspace, setChargementEspace] = useState(true);
   const [erreurEspace, setErreurEspace] = useState("");
-  const [essai, setEssai] = useState<{ joursRestants: number } | null>(null);
   const [menuOuvert, setMenuOuvert] = useState(false);
 
   useEffect(() => {
@@ -62,21 +61,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
     return () => { actif = false; };
   }, [pathname]);
 
-  useEffect(() => {
-    if (routesPubliques(pathname)) return;
-    let actif = true;
-    async function chargerEssai() {
-      try {
-        const res = await fetch("/api/abonnement", { cache: "no-store" });
-        if (!res.ok) return;
-        const data = await res.json() as { essaiExpire: boolean; joursEssaiRestants: number; plan: string };
-        if (actif && !data.essaiExpire && data.plan === "Gratuit" && data.joursEssaiRestants <= 7) setEssai({ joursRestants: data.joursEssaiRestants });
-      } catch (error) { console.error("Erreur chargement essai :", error); }
-    }
-    void chargerEssai();
-    return () => { actif = false; };
-  }, [pathname]);
-
   useEffect(() => { setMenuOuvert(false); }, [pathname]);
   useEffect(() => {
     if (!menuOuvert) return;
@@ -89,8 +73,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const nomEntreprise = espace?.organization.name ?? "";
   const nomUtilisateur = espace?.member.fullName || espace?.member.email || "Utilisateur";
   const roleUtilisateur = espace ? (ROLES[espace.member.role] ?? espace.member.role) : "";
-  const peutVoirDiagnostic = espace ? ["owner", "admin"].includes(espace.member.role) : false;
-  const navVisible = navigation.filter((item) => item.href !== "/diagnostic" || peutVoirDiagnostic);
+  const navVisible = navigation;
   const pageActuelle = navigation.find((item) => pathname === item.href || pathname.startsWith(item.href + "/"))?.label ?? "Espace de gestion";
 
   return (
@@ -129,7 +112,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <div className="topbar-left"><button className="mobile-menu-toggle" onClick={() => setMenuOuvert(true)} aria-label="Ouvrir le menu"><Menu size={21} /></button><p className="breadcrumb"><span className="breadcrumb-brand">Enit</span><span aria-hidden="true">/</span><strong>{pageActuelle}</strong></p></div>
           <div className="topbar-actions"><NotificationBell /><div className="demo-pill"><span aria-hidden="true" />{chargementEspace ? "Connexion…" : espace ? "Espace professionnel" : "Espace de gestion"}</div><div className="top-avatar" title={nomUtilisateur} aria-label={nomUtilisateur}>{initiales(nomUtilisateur)}</div></div>
         </header>
-        {essai !== null && <div className="trial-banner"><span>Essai gratuit — {essai.joursRestants} jour{essai.joursRestants > 1 ? "s" : ""} restant{essai.joursRestants > 1 ? "s" : ""}.</span><Link href="/abonnement">Voir les offres <span aria-hidden="true">→</span></Link></div>}
         <main className="page-content">{children}</main>
         <footer className="page-footer"><span>Enit · La gestion de chantier, en toute simplicité.</span></footer>
       </div>
