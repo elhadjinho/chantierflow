@@ -59,6 +59,12 @@ export default function ClientsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Pré-remplit la recherche depuis le lien envoyé par la palette de commandes (?q=...).
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) setRecherche(q);
+  }, []);
+
   // Charger l'entreprise et ses clients depuis Supabase.
   useEffect(() => {
     let actif = true;

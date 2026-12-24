@@ -158,6 +158,12 @@ export default function DevisPage() {
     window.history.replaceState({}, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
   }, []);
 
+  // Pré-remplit la recherche depuis le lien envoyé par la palette de commandes (?q=...).
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) setRecherche(q);
+  }, []);
+
   // Chargement des devis et des clients depuis l'API (Supabase).
   useEffect(() => {
     let actif = true;
