@@ -10,6 +10,7 @@ import {
   parseChantierBody,
   toChantier,
 } from "../../../lib/api/chantiers";
+import { logActivite, nomUtilisateur } from "../../../lib/api/logActivite";
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -63,6 +64,17 @@ export async function POST(request: NextRequest) {
     }
     return jsonError("Impossible de créer ce chantier.", 400);
   }
+
+  void logActivite({
+    supabase: ctx.supabase,
+    organizationId: ctx.organizationId,
+    userId: ctx.user.id,
+    userName: nomUtilisateur(ctx.user),
+    action: "chantier.cree",
+    entityType: "chantier",
+    entityId: data.id as string,
+    entityLabel: data.nom as string,
+  });
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return NextResponse.json({ chantier: toChantier(data as any) }, { status: 201 });

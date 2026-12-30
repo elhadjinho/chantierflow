@@ -7,6 +7,7 @@ import {
   readJsonObject,
 } from "../../../lib/api/context";
 import { CLIENT_COLUMNS, toClient } from "../../../lib/api/clients";
+import { logActivite, nomUtilisateur } from "../../../lib/api/logActivite";
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -64,6 +65,17 @@ export async function POST(request: NextRequest) {
     console.error("Erreur création client :", error.code);
     return jsonError("Impossible d'ajouter ce client.", 400);
   }
+
+  void logActivite({
+    supabase: ctx.supabase,
+    organizationId: ctx.organizationId,
+    userId: ctx.user.id,
+    userName: nomUtilisateur(ctx.user),
+    action: "client.cree",
+    entityType: "client",
+    entityId: data.id as string,
+    entityLabel: nom,
+  });
 
   return NextResponse.json({ client: toClient(data) }, { status: 201 });
 }
