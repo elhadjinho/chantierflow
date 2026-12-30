@@ -7,6 +7,7 @@ import {
   readJsonObject,
 } from "../../../../lib/api/context";
 import { envoyerEmail, htmlRelanceFacture } from "../../../../lib/email";
+import { logActivite, nomUtilisateur } from "../../../../lib/api/logActivite";
 
 export async function POST(request: NextRequest) {
   const body = await readJsonObject(request);
@@ -115,6 +116,18 @@ export async function POST(request: NextRequest) {
     console.error("Erreur envoi relance :", error);
     return jsonError("L'envoi de la relance a échoué. Vérifiez votre configuration Resend.", 500);
   }
+
+  void logActivite({
+    supabase: ctx.supabase,
+    organizationId: ctx.organizationId,
+    userId: ctx.user.id,
+    userName: nomUtilisateur(ctx.user),
+    action: "relance.envoyee",
+    entityType: "facture",
+    entityId: body.factureId,
+    entityLabel: facture.numero as string,
+    meta: { automatique: false, nbJoursRetard },
+  });
 
   return NextResponse.json({
     success: true,

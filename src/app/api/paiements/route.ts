@@ -12,6 +12,7 @@ import {
   messageRpc,
   toPaiement,
 } from "../../../lib/api/documents";
+import { logActivite, nomUtilisateur } from "../../../lib/api/logActivite";
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest) {
 
   const { data: facture } = await ctx.supabase
     .from("factures")
-    .select("id")
+    .select("id, numero")
     .eq("id", body.factureId)
     .eq("organization_id", ctx.organizationId)
     .maybeSingle();
@@ -92,6 +93,18 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (lectureError) return jsonError("Paiement enregistré, rechargez la page.", 500);
+
+  void logActivite({
+    supabase: ctx.supabase,
+    organizationId: ctx.organizationId,
+    userId: ctx.user.id,
+    userName: nomUtilisateur(ctx.user),
+    action: "paiement.enregistre",
+    entityType: "facture",
+    entityId: body.factureId,
+    entityLabel: facture.numero as string,
+    meta: { montant, mode },
+  });
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return NextResponse.json({ paiement: toPaiement(data as any) }, { status: 201 });

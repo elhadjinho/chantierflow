@@ -10,6 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { chargerDelaiPaiement } from "../echeance";
 import { decisionRelance } from "../relances";
 import { envoyerEmail, htmlRelanceFacture } from "../email";
+import { logActivite } from "./logActivite";
 
 export type ResultatRelances = {
   relancees: number;
@@ -109,6 +110,16 @@ export async function envoyerRelancesOrganisation(
         .from("factures")
         .update({ relance_envoyee_le: aujourdhui })
         .eq("id", facture.id);
+
+      void logActivite({
+        supabase,
+        organizationId,
+        action: "relance.envoyee",
+        entityType: "facture",
+        entityId: facture.id,
+        entityLabel: facture.numero,
+        meta: { automatique: true, nbJoursRetard: decision.nbJoursRetard },
+      });
 
       relancees++;
     } catch {

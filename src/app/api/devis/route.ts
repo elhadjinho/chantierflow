@@ -7,6 +7,7 @@ import {
   readJsonObject,
 } from "../../../lib/api/context";
 import { DEVIS_SELECT, parseLignes, toDevis } from "../../../lib/api/documents";
+import { logActivite, nomUtilisateur } from "../../../lib/api/logActivite";
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -99,6 +100,17 @@ export async function POST(request: NextRequest) {
     return jsonError("Impossible de créer ce devis.", 400);
   }
 
+
+  void logActivite({
+    supabase: ctx.supabase,
+    organizationId: ctx.organizationId,
+    userId: ctx.user.id,
+    userName: nomUtilisateur(ctx.user),
+    action: "devis.cree",
+    entityType: "devis",
+    entityId: data.id as string,
+    entityLabel: data.numero as string,
+  });
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return NextResponse.json({ devis: toDevis(data as any) }, { status: 201 });

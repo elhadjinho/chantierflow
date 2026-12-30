@@ -34,6 +34,7 @@ const navigation = [
   { href: "/pointage", label: "Pointage", icon: Clock3, group: "Équipe" },
   { href: "/rentabilite", label: "Rentabilité", icon: TrendingUp, group: "Pilotage" },
   { href: "/rapports", label: "Rapports financiers", icon: BarChart3, group: "Pilotage" },
+  { href: "/activite", label: "Journal d'activité", icon: History, group: "Pilotage" },
   { href: "/parametres", label: "Paramètres", icon: Settings, group: "Compte" },
   { href: "/demarrage", label: "Guide de démarrage", icon: Wrench, group: "Compte" },
 ];

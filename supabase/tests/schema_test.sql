@@ -78,6 +78,8 @@ select tests.eq((select count(*) from public.factures where devis_id = :'dev'), 
 select tests.eq((select montant from public.factures where devis_id = :'dev'), 1310.00::numeric, 'facture au montant TTC (1200 + 110)');
 select tests.eq((select numero from public.factures where devis_id = :'dev'), 'FAC-' || :'yr' || '-0001', 'facture numérotée');
 select tests.eq((select client_nom from public.factures where devis_id = :'dev'), 'SARL Dupont', 'facture : nom du client');
+select tests.eq((select count(*) from public.activity_logs where organization_id = :'org' and action = 'devis.signe' and entity_id = :'dev'::text), 1::bigint, 'journal : signature du devis tracée');
+select tests.eq((select count(*) from public.activity_logs where organization_id = :'org' and action = 'facture.creee' and entity_label = 'FAC-' || :'yr' || '-0001'), 1::bigint, 'journal : création de la facture tracée');
 select public.changer_statut_devis(:'dev', 'Accepté');
 select tests.eq((select count(*) from public.factures where devis_id = :'dev'), 1::bigint, 'pas de seconde facture pour le même devis');
 select public.changer_statut_devis(:'dev', 'Refusé');
@@ -106,6 +108,7 @@ select tests.raises(format('select public.signer_facture(%L, %L)', :'factok', 'J
 select tests.login(:'A', 'owner@x.fr');
 select tests.eq((select signature_nom from public.factures where id = :'fac'), 'Jean Dupont', 'signature facture : nom conservé');
 select tests.eq((select statut from public.factures where id = :'fac'), 'À payer', 'signer une facture ne change pas son statut de paiement');
+select tests.eq((select count(*) from public.activity_logs where organization_id = :'org' and action = 'facture.signee' and entity_id = :'fac'::text), 1::bigint, 'journal : signature de la facture tracée');
 
 -- ---- Paiements ------------------------------------------------------------------------------
 select public.enregistrer_paiement(:'fac', 500, current_date, 'Virement', 'acompte');

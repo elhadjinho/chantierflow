@@ -12,6 +12,7 @@ import {
   messageRpc,
   toDevis,
 } from "../../../../lib/api/documents";
+import { logActivite, nomUtilisateur } from "../../../../lib/api/logActivite";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -105,6 +106,18 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
 
   if (lectureError) return jsonError("Modification enregistrée, rechargez la page.", 500);
 
+  void logActivite({
+    supabase: ctx.supabase,
+    organizationId: ctx.organizationId,
+    userId: ctx.user.id,
+    userName: nomUtilisateur(ctx.user),
+    action: body.statut !== undefined ? "devis.statut_modifie" : "devis.modifie",
+    entityType: "devis",
+    entityId: id,
+    entityLabel: data.numero as string,
+    meta: body.statut !== undefined ? { statut: body.statut } : undefined,
+  });
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return NextResponse.json({ devis: toDevis(data as any) });
 }
@@ -133,6 +146,16 @@ export async function DELETE(_request: NextRequest, { params }: RouteContext) {
     return jsonError("Impossible de supprimer ce devis.", 400);
   }
   if (!data) return jsonError("Devis introuvable.", 404);
+
+  void logActivite({
+    supabase: ctx.supabase,
+    organizationId: ctx.organizationId,
+    userId: ctx.user.id,
+    userName: nomUtilisateur(ctx.user),
+    action: "devis.supprime",
+    entityType: "devis",
+    entityId: id,
+  });
 
   return NextResponse.json({ success: true });
 }
